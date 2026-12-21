@@ -34,7 +34,18 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
   brouillard, pluie, neige, orage, nuit
 - E : agir sur ce que vise le petit rond au centre de l'écran (ou, en vue d'ensemble, sur l'objet le
   plus proche) : ouvrir ou fermer la porte d'entrée et le coffre à jouets, allumer la télé avec la
-  télécommande de la table basse, s'asseoir sur la balançoire (E ou une touche de déplacement pour descendre)
+  télécommande de la table basse, s'asseoir sur la balançoire, le banc, le canapé, un fauteuil ou une chaise
+  (E ou une touche de déplacement pour se relever), monter dans une voiture garée
+- Au volant : Z/S pour avancer et reculer, Q/D pour tourner, E pour descendre
+
+## La rue et l'immeuble
+
+Derrière le jardin, un portail donne sur une rue : trottoirs, passage piéton, lampadaires,
+voitures garées (on peut les conduire) et voitures qui circulent seules (elles s'arrêtent
+devant les piétons). De l'autre côté, un immeuble de trois étages : on entre au rez-de-chaussée,
+avec un hall (escalier, boîtes aux lettres) et un appartement meublé (séjour avec cuisine, chambre).
+En vue d'ensemble, les étages s'effacent quand on est dedans, et la vue suit le personnage
+quand il passe de la maison à la rue.
 
 ## Les vues
 
@@ -66,6 +77,9 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/world/layout.ts` | La description de la pièce (taille, couleurs, meubles), sauvegardée |
 | `src/ui/roomEditor.ts` | Le panneau Aménager : poser, tourner, déplacer, supprimer, taille, couleurs |
 | `src/world/photoColors.ts` | Les couleurs des murs et du sol tirées des photos (dans le navigateur) |
+| `src/world/street.ts` | La rue : chaussée, trottoirs, lampadaires, voitures garées et circulation |
+| `src/world/car.ts` | Une voiture : modèle, conduite au clavier, conduite automatique |
+| `src/world/building.ts` | L'immeuble et l'appartement du rez-de-chaussée |
 | `src/world/world.ts` | La maison et le jardin, reconstruits quand la pièce change |
 | `src/world/interactable.ts` | Les objets qu'on utilise avec E (charnières, interrupteurs) |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |

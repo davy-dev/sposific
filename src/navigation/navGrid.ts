@@ -21,12 +21,13 @@ export class NavGrid {
   /** Obstacles qui changent (une porte ouverte ou fermée), rangés par nom. */
   private readonly dynamic = new Map<string, Footprint>();
 
-  constructor(width: number, depth: number, obstacles: Footprint[], cell = 0.25, wallMargin = 0.25) {
+  /** (centerX, centerZ) : le centre de la zone couverte, si elle n'est pas centrée sur la maison. */
+  constructor(width: number, depth: number, obstacles: Footprint[], cell = 0.25, wallMargin = 0.25, centerX = 0, centerZ = 0) {
     this.cell = cell;
     this.cols = Math.round(width / cell);
     this.rows = Math.round(depth / cell);
-    this.originX = -width / 2;
-    this.originZ = -depth / 2;
+    this.originX = centerX - width / 2;
+    this.originZ = centerZ - depth / 2;
     this.fixedBlocked = new Uint8Array(this.cols * this.rows);
 
     for (let r = 0; r < this.rows; r++) {
@@ -34,9 +35,9 @@ export class NavGrid {
         const { x, z } = this.cellCenter(c, r);
         const nearWall =
           x < this.originX + wallMargin ||
-          x > -this.originX - wallMargin ||
+          x > this.originX + width - wallMargin ||
           z < this.originZ + wallMargin ||
-          z > -this.originZ - wallMargin;
+          z > this.originZ + depth - wallMargin;
         if (nearWall || obstacles.some((o) => this.contains(o, x, z))) this.fixedBlocked[r * this.cols + c] = 1;
       }
     }

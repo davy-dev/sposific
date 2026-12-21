@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Character } from '../characters/character';
-import type { Interactable } from './interactable';
+import { Seats, type Interactable } from './interactable';
 import { box, mesh, type Footprint } from './shapes';
 
 export interface Garden {
@@ -13,6 +13,8 @@ export interface Garden {
   interactables: Interactable[];
   /** Distance au bord du terrain où l'on ne peut pas aller (la clôture). */
   edgeMargin: number;
+  /** Le portail du fond, qui donne sur la rue. */
+  backGateX: number;
 }
 
 const FENCE_INSET = 0.5;
@@ -298,7 +300,16 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
     bed.position.set(adaptX(x), 0, adaptZ(z));
     group.add(bed); // on peut marcher dans les fleurs
   });
-  place(bench(), -5, 8.3, Math.PI);
+  // Le banc : deux places, on s'y assoit avec E.
+  const benchGroup = bench();
+  const benchPlaces = [-0.35, 0.35].map((x) => {
+    const p = new THREE.Object3D();
+    p.position.set(x, 0.46, 0.02);
+    benchGroup.add(p);
+    return p;
+  });
+  place(benchGroup, -5, 8.3, Math.PI);
+  const benchSeats = new Seats(benchGroup, benchPlaces, () => group.parent ?? group, 'le banc');
   const swingParts = swingFrame();
   place(swingParts.group, 7.5, 8.3, Math.PI); // les sièges regardent la maison
   // Quand on descend, on revient dans la scène (le parent du jardin).
@@ -307,13 +318,30 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
   // Clôture tout autour, avec un portail ouvert face à l'allée.
   const f = FENCE_INSET;
   const gateHalf = 0.9;
+  // Portail du fond, vers la rue et l'immeuble.
+  const backGateX = adaptX(2.5);
   group.add(
-    fence(-halfW + f, -halfD + f, halfW - f, -halfD + f),
+    fence(-halfW + f, -halfD + f, backGateX - gateHalf, -halfD + f),
+    fence(backGateX + gateHalf, -halfD + f, halfW - f, -halfD + f),
     fence(-halfW + f, -halfD + f, -halfW + f, halfD - f),
     fence(halfW - f, -halfD + f, halfW - f, halfD - f),
     fence(-halfW + f, halfD - f, door.x - gateHalf, halfD - f),
     fence(door.x + gateHalf, halfD - f, halfW - f, halfD - f),
   );
 
-  return { group, width, depth, obstacles, interactables: [swing], edgeMargin: FENCE_INSET + 0.35 };
+  // Derrière, le terrain continue (la rue) : la clôture du fond doit bloquer elle-même le passage.
+  const fz = -halfD + f;
+  obstacles.push(
+    { minX: -halfW, maxX: backGateX - gateHalf, minZ: fz - 0.3, maxZ: fz + 0.3 },
+    { minX: backGateX + gateHalf, maxX: halfW, minZ: fz - 0.3, maxZ: fz + 0.3 },
+  );
+  for (let z = fz + 0.5; z < -houseHalfD - 1; z += 0.7) {
+    const slab = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 6), 0xc9c2b4);
+    slab.position.set(backGateX + Math.sin(z * 1.7) * 0.12, 0.0, z);
+    slab.castShadow = false;
+    slab.raycast = () => {};
+    group.add(slab);
+  }
+
+  return { group, width, depth, obstacles, interactables: [swing, benchSeats], edgeMargin: FENCE_INSET + 0.35, backGateX };
 }

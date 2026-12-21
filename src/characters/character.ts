@@ -500,11 +500,12 @@ export class Character {
 
   update(dt: number): void {
     if (this.seat) {
-      // Assis : jambes tendues vers l'avant, mains sur les cordes.
+      // Assis : jambes tendues vers l'avant ; les bras selon le siège
+      // (sur les cordes de la balançoire, au volant, ou posés sur les genoux).
       this.path = [];
       this.steering = null;
       this.leftLeg.rotation.x = this.rightLeg.rotation.x = -1.45;
-      this.leftArm.rotation.x = this.rightArm.rotation.x = -2.7;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = (this.seat.userData.arms as number | undefined) ?? -2.7;
       this.body.position.y = 0;
       return;
     }

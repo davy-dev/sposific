@@ -37,6 +37,15 @@ export class CameraRig {
   private roomLimits: { halfW: number; halfD: number };
   private readonly camera: THREE.PerspectiveCamera;
   private hero: Character;
+  /** Autres intérieurs où la caméra reste entre les murs (l'immeuble), avec leur hauteur de plafond. */
+  private interiors: { minX: number; maxX: number; minZ: number; maxZ: number; ceiling: number }[] = [];
+  /** Où la vue d'ensemble doit se recentrer (elle y glisse doucement). */
+  private overviewGoal: THREE.Vector3 | null = null;
+  /** Ce qui peut se trouver entre le personnage et la caméra (murs, cloisons). */
+  private occluders: () => THREE.Object3D[] = () => [];
+  private readonly occlusionRay = new THREE.Raycaster();
+  /** En voiture : la caméra se replace derrière, dans cette direction. */
+  private chaseHeading: number | null = null;
 
   constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, hero: Character, roomWidth: number, roomDepth: number) {
     this.camera = camera;
@@ -74,6 +83,26 @@ export class CameraRig {
       },
       { passive: true },
     );
+  }
+
+  /** En 3e personne, la caméra se rapproche si un mur la cache. */
+  setOccluders(get: () => THREE.Object3D[]): void {
+    this.occluders = get;
+  }
+
+  setInteriors(list: { minX: number; maxX: number; minZ: number; maxZ: number; ceiling: number }[]): void {
+    this.interiors = list;
+  }
+
+  /** Recentre doucement la vue d'ensemble sur un point (la maison, ou la rue). */
+  centerOverview(point: THREE.Vector3): void {
+    if (this.overviewGoal && this.overviewGoal.distanceTo(point) < 0.01) return;
+    this.overviewGoal = point.clone();
+  }
+
+  /** Pendant qu'on conduit, la caméra se met derrière la voiture (null : on arrête). */
+  chase(heading: number | null): void {
+    this.chaseHeading = heading;
   }
 
   setMode(mode: ViewMode): void {
@@ -129,8 +158,20 @@ export class CameraRig {
 
   update(dt: number): void {
     if (this.mode === 'overview') {
+      if (this.overviewGoal) {
+        const step = this.overviewGoal.clone().sub(this.orbit.target).multiplyScalar(Math.min(1, dt * 2.5));
+        this.orbit.target.add(step);
+        this.camera.position.add(step);
+        if (step.lengthSq() < 1e-6) this.overviewGoal = null;
+      }
       this.orbit.update();
       return;
+    }
+    if (this.chaseHeading !== null && !this.dragging) {
+      // Le chemin le plus court vers l'angle « derrière la voiture ».
+      const goal = this.chaseHeading + Math.PI;
+      const diff = Math.atan2(Math.sin(goal - this.yaw), Math.cos(goal - this.yaw));
+      this.yaw += diff * Math.min(1, dt * 3);
     }
 
     const heroPos = this.hero.worldPosition.clone();
@@ -150,26 +191,49 @@ export class CameraRig {
       return;
     }
 
-    // 3e personne : la caméra est sur une sphère autour du personnage.
+    // 3e personne : la caméra est sur une sphère autour du personnage (plus loin en voiture).
+    const distance = this.chaseHeading !== null ? Math.max(this.followDistance, 6.5) : this.followDistance;
     const focus = this.smoothedTarget.clone().setY(this.smoothedTarget.y + 1.2 * this.hero.appearance.height);
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch),
       Math.sin(this.pitch),
       Math.cos(this.yaw) * Math.cos(this.pitch),
-    ).multiplyScalar(this.followDistance);
-    const position = focus.clone().add(offset);
+    ).multiplyScalar(distance);
+    let position = focus.clone().add(offset);
+    // Un mur entre le personnage et la caméra ? On rapproche la caméra devant le mur.
+    const toCamera = offset.clone().normalize();
+    this.occlusionRay.set(focus, toCamera);
+    this.occlusionRay.far = distance;
+    const blocker = this.occlusionRay.intersectObjects(this.occluders(), true).find((h) => isSolid(h.object));
+    if (blocker) position = focus.clone().addScaledVector(toCamera, Math.max(0.3, blocker.distance - 0.25));
     // Dans la maison, rester entre les murs et sous le plafond.
     const { halfW, halfD } = this.roomLimits;
     const m = 0.15;
     const indoors = Math.abs(focus.x) < halfW && Math.abs(focus.z) < halfD;
+    const room = this.interiors.find((r) => focus.x > r.minX && focus.x < r.maxX && focus.z > r.minZ && focus.z < r.maxZ);
     if (indoors) {
       position.x = THREE.MathUtils.clamp(position.x, -halfW + m, halfW - m);
       position.z = THREE.MathUtils.clamp(position.z, -halfD + m, halfD - m);
       position.y = THREE.MathUtils.clamp(position.y, 0.3, 2.6 - m);
+    } else if (room) {
+      position.x = THREE.MathUtils.clamp(position.x, room.minX + m, room.maxX - m);
+      position.z = THREE.MathUtils.clamp(position.z, room.minZ + m, room.maxZ - m);
+      position.y = THREE.MathUtils.clamp(position.y, 0.3, room.ceiling - m);
     } else {
       position.y = Math.max(position.y, 0.3);
     }
     this.camera.position.copy(position);
     this.camera.lookAt(focus);
   }
+}
+
+/** Un objet visible et opaque : il cache ce qui est derrière lui. */
+function isSolid(object: THREE.Object3D): boolean {
+  if (object.userData.aimOnly) return false;
+  const material = (object as THREE.Mesh).material as THREE.Material | undefined;
+  if (material && !Array.isArray(material) && material.transparent) return false;
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) {
+    if (!o.visible || o.userData.character) return false;
+  }
+  return true;
 }

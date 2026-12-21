@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Hinged, Switch, type Interactable } from './interactable';
+import { Hinged, Seats, Switch, type Interactable } from './interactable';
 import { box, mesh } from './shapes';
 
 /*
@@ -263,6 +263,24 @@ export interface CatalogueEntry {
 
 const simple = (builder: () => THREE.Object3D) => () => ({ object: builder() });
 
+/** Un meuble où l'on s'assoit avec E : `places` donne le dessus de chaque assise. */
+const sittable = (builder: () => THREE.Object3D, places: [number, number, number][], name: string) => (): FurnitureBuild => {
+  const object = builder();
+  const seats = places.map(([x, y, z]) => {
+    const p = new THREE.Object3D();
+    p.position.set(x, y, z);
+    object.add(p);
+    return p;
+  });
+  // On se relève dans la scène, quel que soit le groupe qui contient le meuble.
+  const scene = () => {
+    let o: THREE.Object3D = object;
+    while (o.parent) o = o.parent;
+    return o;
+  };
+  return { object, interactables: [new Seats(object, seats, scene, name)] };
+};
+
 /** La télé sur son meuble, avec sa télécommande : on vise l'une ou l'autre et E l'allume. */
 function tvWithRemote(): FurnitureBuild {
   const tv = tvStand();
@@ -306,15 +324,15 @@ function toyChest(): FurnitureBuild {
 }
 
 export const CATALOGUE = {
-  canape: { label: 'Canapé', build: simple(sofa) },
-  fauteuil: { label: 'Fauteuil', build: simple(armchair) },
+  canape: { label: 'Canapé', build: sittable(sofa, [[-0.5, 0.6, 0.1], [0.5, 0.6, 0.1]], 'le canapé') },
+  fauteuil: { label: 'Fauteuil', build: sittable(armchair, [[0, 0.5, 0.05]], 'le fauteuil') },
   'table-basse': { label: 'Table basse', build: simple(coffeeTable) },
   tele: { label: 'Télé', build: tvWithRemote },
   bibliotheque: { label: 'Bibliothèque', build: simple(bookshelf) },
   lampe: { label: 'Lampadaire', build: simple(floorLamp) },
   plante: { label: 'Plante', build: simple(plant) },
   'table-repas': { label: 'Table à manger', build: simple(diningTable) },
-  chaise: { label: 'Chaise', build: simple(chair) },
+  chaise: { label: 'Chaise', build: sittable(chair, [[0, 0.53, 0.02]], 'la chaise') },
   buffet: { label: 'Buffet', build: simple(sideboard) },
   lit: { label: 'Lit', build: simple(bed) },
   bureau: { label: 'Bureau', build: simple(desk) },

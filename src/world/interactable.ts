@@ -107,3 +107,62 @@ export class Switch implements Interactable {
     this.onUpdate?.(this.isOn, dt);
   }
 }
+
+/**
+ * Des places assises (un banc, un canapé) : E pour s'asseoir à la place libre la
+ * plus proche, E encore (ou une touche de déplacement) pour se relever devant.
+ * Chaque place est un objet dont l'origine est le dessus de l'assise et qui regarde vers +z.
+ */
+export class Seats implements Interactable {
+  readonly target: THREE.Object3D;
+  private readonly places: THREE.Object3D[];
+  private readonly sitters: (Character | null)[];
+  private readonly scene: () => THREE.Object3D;
+  private readonly name: string;
+
+  constructor(target: THREE.Object3D, places: THREE.Object3D[], scene: () => THREE.Object3D, name: string) {
+    this.target = target;
+    this.places = places;
+    for (const p of places) p.userData.arms = -0.5; // mains sur les genoux
+    this.sitters = places.map(() => null);
+    this.scene = scene;
+    this.name = name;
+  }
+
+  hint(actor: Character): string {
+    if (this.sitters.includes(actor)) return 'se lever';
+    return this.sitters.includes(null) ? `s'asseoir sur ${this.name}` : `${this.name} est pris`;
+  }
+
+  interact(actor: Character): void {
+    const current = this.sitters.indexOf(actor);
+    if (current !== -1) {
+      this.release(current);
+      return;
+    }
+    const free = this.sitters
+      .map((s, i) => ({ s, i, d: this.places[i].getWorldPosition(new THREE.Vector3()).distanceTo(actor.worldPosition) }))
+      .filter((p) => p.s === null)
+      .sort((a, b) => a.d - b.d)[0];
+    if (!free) return;
+    this.sitters[free.i] = actor;
+    actor.sitOn(this.places[free.i], () => this.release(free.i));
+  }
+
+  private release(i: number): void {
+    const sitter = this.sitters[i];
+    if (!sitter) return;
+    this.sitters[i] = null;
+    const place = this.places[i];
+    const front = new THREE.Vector3(0, 0, 0.75).applyQuaternion(place.getWorldQuaternion(new THREE.Quaternion()));
+    const p = place.getWorldPosition(new THREE.Vector3());
+    const facing = Math.atan2(front.x, front.z);
+    sitter.standUp(this.scene(), { x: p.x + front.x, z: p.z + front.z }, facing);
+  }
+
+  dispose(): void {
+    this.sitters.forEach((_, i) => this.release(i));
+  }
+
+  update(_dt: number): void {}
+}

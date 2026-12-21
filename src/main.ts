@@ -51,7 +51,7 @@ scene.add(sun);
 
 // --- Monde ---------------------------------------------------------------
 const initialLayout = loadLayout();
-const world = new World(scene, initialLayout);
+const world = new World(scene, initialLayout, () => cast.characters);
 
 const cast = new Cast(scene, world.nav);
 /** Le personnage qu'on contrôle en ce moment. */
@@ -63,6 +63,12 @@ const panel = new CastPanel(cast, document.querySelector<HTMLButtonElement>('#ca
 // Le ciel et la météo (nuages, pluie, neige, orage, nuit).
 const sky = new Sky(scene, sun, hemi);
 sky.setHouseSize(world.room.width, world.room.depth);
+rig.setOccluders(() => [world.room.group, world.building.group]);
+function syncWorldExtras(): void {
+  rig.setInteriors([{ ...world.building.interior, ceiling: 2.85 }]);
+  sky.setShelters([world.building.interior]);
+}
+syncWorldExtras();
 new WeatherPanel(sky, document.querySelector<HTMLButtonElement>('#weather-toggle')!);
 
 // Le mode « Aménager » : la pièce change, on reconstruit la maison et le jardin.
@@ -78,6 +84,7 @@ const editor = new RoomEditor(initialLayout, {
     cast.setNav(world.nav);
     rig.setRoomSize(layout.width, layout.depth);
     sky.setHouseSize(layout.width, layout.depth);
+    syncWorldExtras();
     world.room.cutaway.visible = rig.mode !== 'overview';
     saveLayout(layout);
   },
@@ -231,7 +238,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // On accepte un clic sur le sol, un meuble ou un mur : le personnage va au plus près.
   // Les murs cachés en vue d'ensemble ne doivent pas intercepter le clic.
   const hit = raycaster
-    .intersectObjects([world.room.group, world.garden.group], true)
+    .intersectObjects(world.groups, true)
     .find((h) => isShown(h.object) && !h.object.userData.aimOnly);
   if (!hit) return;
 
@@ -246,6 +253,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   marker.position.z = destination.z;
   marker.visible = true;
 });
+
+function contains(r: { minX: number; maxX: number; minZ: number; maxZ: number }, p: { x: number; z: number }): boolean {
+  return p.x > r.minX && p.x < r.maxX && p.z > r.minZ && p.z < r.maxZ;
+}
 
 /** Vrai si l'objet et tous ses parents sont visibles. */
 function isShown(object: THREE.Object3D): boolean {
@@ -320,7 +331,7 @@ function updateAim(): void {
       raycaster.set(eye, direction);
     }
     // Le premier objet touché : on ne peut pas viser à travers un mur.
-    const hit = raycaster.intersectObjects([world.room.group, world.garden.group], true).find((h) => isShown(h.object));
+    const hit = raycaster.intersectObjects(world.groups, true).find((h) => isShown(h.object));
     if (hit && distanceToHero(hit.point) <= REACH) aimed = findInteractable(hit.object);
     if (!aimed) aimed = nearestInteractable(1.6, direction.setY(0).normalize());
   }
@@ -338,8 +349,14 @@ renderer.setAnimationLoop((time) => {
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.1);
 
-  const direction = rig.toGroundDirection(axis(FORWARD, BACKWARD), axis(RIGHT, LEFT));
-  if (direction) {
+  const car = world.carDrivenBy(hero());
+  const direction = car ? null : rig.toGroundDirection(axis(FORWARD, BACKWARD), axis(RIGHT, LEFT));
+  if (car) {
+    // Au volant : Z/S pour avancer et reculer, Q/D pour tourner.
+    car.drive(axis(FORWARD, BACKWARD), axis(RIGHT, LEFT), dt);
+    rig.chase(car.heading);
+    marker.visible = false;
+  } else if (direction) {
     hero().leaveSeat?.(); // une touche de déplacement fait descendre de la balançoire
     hero().steer(direction);
     marker.visible = false;
@@ -347,12 +364,20 @@ renderer.setAnimationLoop((time) => {
     hero().steer(null);
   }
 
+  if (!car) rig.chase(null);
   cast.update(dt);
-  for (const i of world.interactables) i.update(dt);
+  world.update(dt);
   sky.update(dt);
   if (!hero().isWalking) marker.visible = false;
   marker.rotation.z += dt * 1.5;
   const heroPos = hero().worldPosition;
+  sky.setCenter(heroPos.x, heroPos.z);
+  // Dans l'immeuble, en vue d'ensemble, on enlève les étages pour voir dedans.
+  const inBuilding = contains(world.building.interior, heroPos);
+  world.building.setOpenView(inBuilding && rig.mode === 'overview');
+  // La vue d'ensemble suit le personnage quand il passe de la maison à la rue.
+  const onStreetSide = heroPos.z < -world.garden.depth / 2 + 1;
+  rig.centerOverview(onStreetSide ? new THREE.Vector3(0, 0.5, world.street.centerZ - 3) : new THREE.Vector3(0, 0.5, 0.5));
   selectionRing.position.x = heroPos.x;
   selectionRing.position.z = heroPos.z;
   selectionRing.visible = rig.mode !== 'first-person' && !hero().isSeated;

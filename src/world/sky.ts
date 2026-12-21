@@ -95,6 +95,8 @@ export class Sky {
   private time = 0;
   /** La maison : pas de pluie ni de neige à l'intérieur. */
   private house = { halfW: 6, halfD: 4.5 };
+  private shelters: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
+  private readonly center = { x: 0, z: 0 };
 
   constructor(scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight) {
     this.sun = sun;
@@ -186,11 +188,24 @@ export class Sky {
 
   /** Un point au hasard au-dessus du jardin, jamais au-dessus de la maison. */
   private randomOutside(): { x: number; z: number } {
-    for (;;) {
-      const x = (Math.random() * 2 - 1) * AREA;
-      const z = (Math.random() * 2 - 1) * AREA;
-      if (Math.abs(x) > this.house.halfW || Math.abs(z) > this.house.halfD) return { x, z };
+    for (let attempt = 0; ; attempt++) {
+      const x = this.center.x + (Math.random() * 2 - 1) * AREA;
+      const z = this.center.z + (Math.random() * 2 - 1) * AREA;
+      const inHouse = Math.abs(x) < this.house.halfW && Math.abs(z) < this.house.halfD;
+      const sheltered = this.shelters.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+      if ((!inHouse && !sheltered) || attempt > 20) return { x, z };
     }
+  }
+
+  /** La pluie et la neige tombent autour de ce point (le personnage qu'on suit). */
+  setCenter(x: number, z: number): void {
+    this.center.x = x;
+    this.center.z = z;
+  }
+
+  /** D'autres toits (l'immeuble) sous lesquels il ne pleut pas. */
+  setShelters(list: { minX: number; maxX: number; minZ: number; maxZ: number }[]): void {
+    this.shelters = list;
   }
 
   private respawnDrop(i: number, y = 12 + Math.random() * 3): void {
