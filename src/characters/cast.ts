@@ -33,7 +33,7 @@ export class Cast {
     this.nav = nav;
     if (!this.load()) {
       starterCast.forEach((appearance, i) => {
-        const spots: Point[] = [{ x: 1.5, z: 1.5 }, { x: 2.6, z: -1.2 }, { x: -2.2, z: 1.6 }, { x: 0.4, z: 2.2 }];
+        const spots: Point[] = [{ x: 0, z: 1.5 }, { x: 3.6, z: 2.4 }, { x: -2.2, z: 1.8 }, { x: 1.2, z: -2.6 }];
         this.add(appearance, spots[i]);
       });
       this.characters[0].faceTowards(Math.PI * 1.2); // regarde vers le canapé

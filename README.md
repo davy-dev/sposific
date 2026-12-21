@@ -2,6 +2,9 @@
 
 Prenez votre salon en photo, il devient une pièce 3D low-poly où vivent vos personnages.
 
+Pour l'instant : une grande pièce à vivre (coin salon, coin repas, coin jeux) dont la porte d'entrée
+ouverte donne sur un jardin clôturé (arbres, fleurs, banc, balançoire).
+
 Projet perso, construit pas à pas avec l'aide de l'IA.
 
 ## Lancer le projet
@@ -47,7 +50,8 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | --- | --- |
 | `src/main.ts` | Rendu, lumières, clic et clavier pour se déplacer, boutons de vue, boucle principale |
 | `src/camera/cameraRig.ts` | Les trois vues de caméra et le passage de l'une à l'autre |
-| `src/world/room.ts` | Le salon low-poly et ses meubles (et leur emprise au sol) |
+| `src/world/room.ts` | La maison : murs, porte, meubles (et leur emprise au sol) |
+| `src/world/garden.ts` | Le jardin autour de la maison |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
 | `src/characters/character.ts` | Le modèle 3D d'un personnage, son nom affiché et son animation de marche |
 | `src/characters/cast.ts` | La troupe : ajout, suppression, sélection, promenades, sauvegarde |

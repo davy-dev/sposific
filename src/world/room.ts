@@ -20,10 +20,15 @@ export interface Room {
    * maison de poupée), affichés en 1re et 3e personne pour fermer la pièce.
    */
   cutaway: THREE.Group;
+  /** Le milieu de la porte d'entrée, sur le mur de devant. */
+  doorway: { x: number; z: number; width: number };
 }
 
 const WALL_HEIGHT = 2.6;
 const WALL_THICKNESS = 0.2;
+const DOOR_X = 1.2;
+const DOOR_WIDTH = 1.3;
+const DOOR_HEIGHT = 2.15;
 
 const materials = new Map<number, THREE.MeshStandardMaterial>();
 
@@ -37,7 +42,7 @@ function mat(color: number): THREE.MeshStandardMaterial {
   return m;
 }
 
-function mesh(geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
+export function mesh(geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
   const m = new THREE.Mesh(geometry, mat(color));
   m.castShadow = true;
   m.receiveShadow = true;
@@ -45,7 +50,7 @@ function mesh(geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
 }
 
 /** Une boîte posée au sol : (x, z) est son centre, y la hauteur de sa base. */
-function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number): THREE.Mesh {
+export function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number): THREE.Mesh {
   const m = mesh(new THREE.BoxGeometry(w, h, d), color);
   m.position.set(x, y + h / 2, z);
   return m;
@@ -152,8 +157,102 @@ function bookshelf(): THREE.Group {
   return g;
 }
 
-function rug(): THREE.Mesh {
-  const m = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.02, 8), 0xd7a86e);
+function armchair(): THREE.Group {
+  const g = new THREE.Group();
+  const fabric = 0xc9714f;
+  const dark = 0xa65a3d;
+  g.add(box(0.85, 0.4, 0.85, fabric, 0, 0.1, 0));
+  g.add(box(0.85, 0.5, 0.2, dark, 0, 0.5, -0.33));
+  g.add(box(0.18, 0.3, 0.85, dark, -0.34, 0.5, 0));
+  g.add(box(0.18, 0.3, 0.85, dark, 0.34, 0.5, 0));
+  for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
+    g.add(box(0.07, 0.1, 0.07, 0x2a2a2a, x, 0, z));
+  }
+  return g;
+}
+
+function tvStand(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(1.6, 0.45, 0.42, 0x6b4a32, 0, 0.05, 0));
+  g.add(box(0.7, 0.02, 0.38, 0x553a27, -0.4, 0.25, 0.02)); // tiroirs
+  g.add(box(0.7, 0.02, 0.38, 0x553a27, 0.4, 0.25, 0.02));
+  for (const x of [-0.72, 0.72]) g.add(box(0.06, 0.05, 0.3, 0x2a2a2a, x, 0, 0));
+  g.add(box(0.3, 0.04, 0.18, 0x1b1b1b, 0, 0.5, 0)); // pied de la télé
+  g.add(box(0.06, 0.12, 0.04, 0x1b1b1b, 0, 0.54, 0));
+  g.add(box(1.2, 0.7, 0.05, 0x1b1b1b, 0, 0.62, 0));
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.12, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x24334a, emissive: 0x3d6fa8, emissiveIntensity: 0.35 }),
+  );
+  screen.position.set(0, 0.97, 0.03);
+  g.add(screen);
+  return g;
+}
+
+function diningTable(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = 0xc28b57;
+  g.add(box(1.7, 0.06, 0.95, wood, 0, 0.72, 0));
+  for (const [x, z] of [[-0.75, -0.38], [0.75, -0.38], [-0.75, 0.38], [0.75, 0.38]]) {
+    g.add(box(0.07, 0.72, 0.07, 0x9a6a3e, x, 0, z));
+  }
+  const bowl = mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.09, 7), 0xf2f2f2);
+  bowl.position.set(0, 0.825, 0);
+  g.add(bowl);
+  const fruits: [number, number, number][] = [[0.05, 0, 0xe0574f], [-0.06, 0.04, 0xf0a23b], [0.01, -0.06, 0x5fb36a]];
+  for (const [x, z, color] of fruits) {
+    const fruit = mesh(new THREE.IcosahedronGeometry(0.055, 0), color);
+    fruit.position.set(x, 0.89, z);
+    g.add(fruit);
+  }
+  return g;
+}
+
+function chair(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = 0x9a6a3e;
+  g.add(box(0.44, 0.05, 0.44, wood, 0, 0.45, 0));
+  g.add(box(0.44, 0.5, 0.05, wood, 0, 0.5, -0.2));
+  for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) {
+    g.add(box(0.05, 0.45, 0.05, 0x7a5330, x, 0, z));
+  }
+  g.add(box(0.38, 0.05, 0.36, 0x5fb36a, 0, 0.5, 0.02)); // coussin
+  return g;
+}
+
+function sideboard(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(1.5, 0.8, 0.45, 0xe8e2d6, 0, 0.08, 0));
+  for (const x of [-0.37, 0.37]) {
+    g.add(box(0.7, 0.66, 0.02, 0xd8d0c0, x, 0.15, 0.23));
+    g.add(box(0.04, 0.12, 0.03, 0x8a6a4a, x + (x < 0 ? 0.28 : -0.28), 0.45, 0.25));
+  }
+  for (const x of [-0.65, 0.65]) g.add(box(0.06, 0.08, 0.38, 0x8a6a4a, x, 0, 0));
+  const vase = mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.3, 6), 0x4f8fc9);
+  vase.position.set(-0.45, 1.03, 0);
+  g.add(vase);
+  const frame = box(0.3, 0.36, 0.03, 0x2a2a2a, 0.35, 0.88, -0.1);
+  frame.rotation.x = -0.15;
+  g.add(frame);
+  return g;
+}
+
+/** Un coffre à jouets, pour les enfants de la famille. */
+function toyBox(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.8, 0.45, 0.5, 0x4f8fc9, 0, 0, 0));
+  g.add(box(0.84, 0.06, 0.54, 0xf2d34f, 0, 0.45, 0));
+  const ball = mesh(new THREE.IcosahedronGeometry(0.13, 1), 0xe0574f);
+  ball.position.set(0.6, 0.13, 0.25);
+  g.add(ball);
+  const cube = box(0.16, 0.16, 0.16, 0x5fb36a, -0.55, 0, 0.3);
+  cube.rotation.y = 0.5;
+  g.add(cube);
+  return g;
+}
+
+function rug(radius = 1.5, color = 0xd7a86e): THREE.Mesh {
+  const m = mesh(new THREE.CylinderGeometry(radius, radius, 0.02, 8), color);
   m.scale.z = 0.7;
   m.position.y = 0.01;
   m.castShadow = false;
@@ -178,11 +277,12 @@ function windowFrame(): THREE.Group {
 }
 
 /**
- * Construit un salon low-poly de `width` x `depth` mètres, centré sur l'origine.
+ * Construit un grand séjour low-poly de `width` x `depth` mètres, centré sur
+ * l'origine : un coin salon à gauche, un coin repas à droite, un coin jeux.
  * Seuls les murs du fond et de gauche sont posés, comme une maison de poupée,
  * pour que la caméra voie toujours l'intérieur.
  */
-export function createRoom(width = 8, depth = 6): Room {
+export function createRoom(width = 12, depth = 9): Room {
   const group = new THREE.Group();
   const obstacles: Footprint[] = [];
   const halfW = width / 2;
@@ -217,27 +317,56 @@ export function createRoom(width = 8, depth = 6): Room {
     m.castShadow = false;
     return m;
   };
-  cutaway.add(noShadow(box(width + WALL_THICKNESS * 2, WALL_HEIGHT, WALL_THICKNESS, wallColor, 0, 0, halfD + WALL_THICKNESS / 2)));
-  cutaway.add(noShadow(box(WALL_THICKNESS, WALL_HEIGHT, depth, wallColor, halfW + WALL_THICKNESS / 2, 0, 0)));
-  cutaway.add(noShadow(box(width, 0.1, 0.03, 0xffffff, 0, 0, halfD - 0.015)));
+  // Mur de devant, en deux morceaux autour de l'ouverture de la porte.
+  const T = WALL_THICKNESS;
+  const doorLeft = DOOR_X - DOOR_WIDTH / 2;
+  const doorRight = DOOR_X + DOOR_WIDTH / 2;
+  const frontZ = halfD + T / 2;
+  const leftLength = doorLeft + halfW + T;
+  const rightLength = halfW + T - doorRight;
+  cutaway.add(noShadow(box(leftLength, WALL_HEIGHT, T, wallColor, -halfW - T + leftLength / 2, 0, frontZ)));
+  cutaway.add(noShadow(box(rightLength, WALL_HEIGHT, T, wallColor, doorRight + rightLength / 2, 0, frontZ)));
+  cutaway.add(noShadow(box(DOOR_WIDTH, WALL_HEIGHT - DOOR_HEIGHT, T, wallColor, DOOR_X, DOOR_HEIGHT, frontZ)));
+  cutaway.add(noShadow(box(T, WALL_HEIGHT, depth, wallColor, halfW + T / 2, 0, 0)));
   cutaway.add(noShadow(box(0.03, 0.1, depth, 0xffffff, halfW - 0.015, 0, 0)));
+  // Encadrement de la porte
+  const trim = 0xf1ede4;
+  cutaway.add(noShadow(box(0.08, DOOR_HEIGHT, T + 0.04, trim, doorLeft - 0.04, 0, frontZ)));
+  cutaway.add(noShadow(box(0.08, DOOR_HEIGHT, T + 0.04, trim, doorRight + 0.04, 0, frontZ)));
+  cutaway.add(noShadow(box(DOOR_WIDTH + 0.16, 0.08, T + 0.04, trim, DOOR_X, DOOR_HEIGHT, frontZ)));
   const ceiling = noShadow(box(width + WALL_THICKNESS * 2, 0.1, depth + WALL_THICKNESS * 2, 0xf4efe6, 0, WALL_HEIGHT, 0));
   cutaway.add(ceiling);
-  // Une porte sur le mur de devant.
-  const door = noShadow(box(0.95, 2.05, 0.06, 0x8a5c34, 2.4, 0, halfD - 0.03));
+  // La porte d'entrée, grande ouverte vers le jardin.
+  const leafWidth = DOOR_WIDTH - 0.1;
+  const door = noShadow(box(0.06, DOOR_HEIGHT - 0.05, leafWidth, 0x8a5c34, doorLeft + 0.05, 0, halfD + T + leafWidth / 2));
   cutaway.add(door);
-  const knob = noShadow(box(0.06, 0.06, 0.06, 0xd9b45a, 2.05, 1.0, halfD - 0.08));
+  const knob = noShadow(box(0.08, 0.06, 0.06, 0xd9b45a, doorLeft + 0.11, 1.0, halfD + T + leafWidth - 0.1));
   cutaway.add(knob);
   const sideWindow = windowFrame();
-  sideWindow.position.set(halfW - 0.02, 0.9, 0.3);
+  sideWindow.position.set(halfW - 0.02, 0.9, -1.4);
   sideWindow.rotation.y = -Math.PI / 2;
   sideWindow.traverse((o) => (o.castShadow = false));
   cutaway.add(sideWindow);
   cutaway.visible = false;
   group.add(cutaway);
 
+  // Les murs sont des obstacles (sauf l'ouverture de la porte), même cachés.
+  const wallMargin = 0.15;
+  const walls: Footprint[] = [
+    { minX: -halfW - T, maxX: halfW + T, minZ: -halfD - T, maxZ: -halfD },
+    { minX: -halfW - T, maxX: -halfW, minZ: -halfD - T, maxZ: halfD + T },
+    { minX: halfW, maxX: halfW + T, minZ: -halfD - T, maxZ: halfD + T },
+    { minX: -halfW - T, maxX: doorLeft, minZ: halfD, maxZ: halfD + T },
+    { minX: doorRight, maxX: halfW + T, minZ: halfD, maxZ: halfD + T },
+    // le battant ouvert de la porte
+    { minX: doorLeft, maxX: doorLeft + 0.1, minZ: halfD + T, maxZ: halfD + T + leafWidth },
+  ];
+  for (const w of walls) {
+    obstacles.push({ minX: w.minX - wallMargin, maxX: w.maxX + wallMargin, minZ: w.minZ - wallMargin, maxZ: w.maxZ + wallMargin });
+  }
+
   const win = windowFrame();
-  win.position.set(1.2, 0.9, -halfD + 0.02);
+  win.position.set(0.4, 0.9, -halfD + 0.02);
   group.add(win);
 
   /** Pose un meuble et enregistre son emprise au sol comme obstacle. */
@@ -255,13 +384,39 @@ export function createRoom(width = 8, depth = 6): Room {
     });
   };
 
-  group.add(rug());
-  place(sofa(), -0.4, -halfD + 0.6);
-  place(coffeeTable(), -0.4, 0.2);
-  place(bookshelf(), -halfW + 0.3, -0.6, Math.PI / 2);
-  place(plant(), halfW - 0.6, -halfD + 0.5);
-  place(floorLamp(), -2.0, -halfD + 0.4);
-  place(plant(), -halfW + 0.45, 2.3);
+  /** Pose un tapis : on peut marcher dessus, ce n'est pas un obstacle. */
+  const lay = (carpet: THREE.Mesh, x: number, z: number) => {
+    carpet.position.x = x;
+    carpet.position.z = z;
+    group.add(carpet);
+  };
 
-  return { group, floor, width, depth, obstacles, cutaway };
+  // Coin salon, à gauche
+  lay(rug(1.7), -3, -2.3);
+  place(sofa(), -3, -halfD + 0.6);
+  place(coffeeTable(), -3, -2.5);
+  place(tvStand(), -3, -0.6, Math.PI);
+  place(armchair(), -5.1, -2.4, Math.PI / 2);
+  place(floorLamp(), -4.7, -halfD + 0.4);
+  place(bookshelf(), -halfW + 0.3, 1.2, Math.PI / 2);
+
+  // Coin repas, à droite
+  lay(rug(1.6, 0xb8c4a8), 3, -1.6);
+  place(diningTable(), 3, -1.6);
+  for (const [x, z, angle] of [
+    [2.5, -2.45, 0], [3.5, -2.45, 0], [2.5, -0.75, Math.PI], [3.5, -0.75, Math.PI], [1.75, -1.6, Math.PI / 2], [4.25, -1.6, -Math.PI / 2],
+  ]) {
+    place(chair(), x, z, angle, 0.05);
+  }
+  place(sideboard(), 3.2, -halfD + 0.3);
+
+  // Coin jeux et plantes
+  lay(rug(1.1, 0x9fc7e8), 4, 2.6);
+  place(toyBox(), 4.6, 3.6);
+  place(plant(), halfW - 0.6, -halfD + 0.5);
+  place(plant(), -halfW + 0.45, halfD - 0.6);
+  place(plant(), halfW - 0.5, halfD - 0.5);
+  place(plant(), -0.9, -halfD + 0.45);
+
+  return { group, floor, width, depth, obstacles, cutaway, doorway: { x: DOOR_X, z: halfD + T, width: DOOR_WIDTH } };
 }

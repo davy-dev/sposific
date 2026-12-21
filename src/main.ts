@@ -6,6 +6,7 @@ import { Cast } from './characters/cast';
 import { HEAD_LAYER, type Character } from './characters/character';
 import { CastPanel } from './ui/castPanel';
 import { NavGrid } from './navigation/navGrid';
+import { createGarden } from './world/garden';
 import { createRoom } from './world/room';
 
 const container = document.querySelector<HTMLDivElement>('#app')!;
@@ -25,7 +26,8 @@ labelRenderer.domElement.className = 'labels';
 container.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1d1f2b);
+scene.background = new THREE.Color(0xa8d8f0); // ciel
+scene.fog = new THREE.Fog(0xa8d8f0, 30, 70);
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.layers.enable(HEAD_LAYER);
@@ -33,13 +35,14 @@ camera.layers.enable(HEAD_LAYER);
 // --- Lumières ------------------------------------------------------------
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5a4a6a, 1.1));
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.2);
-sun.position.set(4, 8, 5);
+sun.position.set(8, 14, 9);
+sun.shadow.camera.far = 60;
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -6;
-sun.shadow.camera.right = 6;
-sun.shadow.camera.top = 6;
-sun.shadow.camera.bottom = -6;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.camera.left = -16;
+sun.shadow.camera.right = 16;
+sun.shadow.camera.top = 16;
+sun.shadow.camera.bottom = -16;
 sun.shadow.bias = -0.0005;
 sun.shadow.camera.layers.enable(HEAD_LAYER); // la tête projette aussi une ombre
 scene.add(sun);
@@ -47,7 +50,10 @@ scene.add(sun);
 // --- Monde ---------------------------------------------------------------
 const room = createRoom();
 scene.add(room.group);
-const nav = new NavGrid(room.width, room.depth, room.obstacles);
+const garden = createGarden(room.width, room.depth, room.doorway);
+scene.add(garden.group);
+// La grille de déplacement couvre tout le terrain : maison et jardin.
+const nav = new NavGrid(garden.width, garden.depth, [...room.obstacles, ...garden.obstacles], 0.25, garden.edgeMargin);
 
 const cast = new Cast(scene, nav);
 /** Le personnage qu'on contrôle en ce moment. */
@@ -181,7 +187,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
   // On accepte un clic sur le sol, un meuble ou un mur : le personnage va au plus près.
   // Les murs cachés en vue d'ensemble ne doivent pas intercepter le clic.
-  const hit = raycaster.intersectObject(room.group, true).find((h) => isShown(h.object));
+  const hit = raycaster.intersectObjects([room.group, garden.group], true).find((h) => isShown(h.object));
   if (!hit) return;
 
   const target = { x: hit.point.x, z: hit.point.z };

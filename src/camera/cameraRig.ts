@@ -44,12 +44,12 @@ export class CameraRig {
     this.roomLimits = { halfW: roomWidth / 2, halfD: roomDepth / 2 };
 
     this.orbit = new OrbitControls(camera, dom);
-    this.orbit.target.set(-0.5, 0.6, -0.5);
+    this.orbit.target.set(0, 0.5, 0.5);
     this.orbit.enableDamping = true;
     this.orbit.minDistance = 3;
-    this.orbit.maxDistance = 18;
+    this.orbit.maxDistance = 45;
     this.orbit.maxPolarAngle = Math.PI / 2.15; // ne pas passer sous le sol
-    camera.position.set(6, 6.5, 8);
+    camera.position.set(10, 11, 14);
     this.orbit.update();
 
     dom.addEventListener('pointerdown', (e) => {
@@ -154,12 +154,17 @@ export class CameraRig {
       Math.cos(this.yaw) * Math.cos(this.pitch),
     ).multiplyScalar(this.followDistance);
     const position = focus.clone().add(offset);
-    // Rester à l'intérieur de la pièce, entre les murs et sous le plafond.
+    // Dans la maison, rester entre les murs et sous le plafond.
     const { halfW, halfD } = this.roomLimits;
     const m = 0.15;
-    position.x = THREE.MathUtils.clamp(position.x, -halfW + m, halfW - m);
-    position.z = THREE.MathUtils.clamp(position.z, -halfD + m, halfD - m);
-    position.y = THREE.MathUtils.clamp(position.y, 0.3, 2.6 - m);
+    const indoors = Math.abs(focus.x) < halfW && Math.abs(focus.z) < halfD;
+    if (indoors) {
+      position.x = THREE.MathUtils.clamp(position.x, -halfW + m, halfW - m);
+      position.z = THREE.MathUtils.clamp(position.z, -halfD + m, halfD - m);
+      position.y = THREE.MathUtils.clamp(position.y, 0.3, 2.6 - m);
+    } else {
+      position.y = Math.max(position.y, 0.3);
+    }
     this.camera.position.copy(position);
     this.camera.lookAt(focus);
   }
