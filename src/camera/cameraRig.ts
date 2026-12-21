@@ -34,7 +34,7 @@ export class CameraRig {
   /** Position de la caméra en vue d'ensemble, retrouvée quand on y revient. */
   private readonly savedOverviewPosition = new THREE.Vector3();
   private dragging: { x: number; y: number } | null = null;
-  private readonly roomLimits: { halfW: number; halfD: number };
+  private roomLimits: { halfW: number; halfD: number };
   private readonly camera: THREE.PerspectiveCamera;
   private hero: Character;
 
@@ -47,7 +47,7 @@ export class CameraRig {
     this.orbit.target.set(0, 0.5, 0.5);
     this.orbit.enableDamping = true;
     this.orbit.minDistance = 3;
-    this.orbit.maxDistance = 45;
+    this.orbit.maxDistance = 35;
     this.orbit.maxPolarAngle = Math.PI / 2.15; // ne pas passer sous le sol
     camera.position.set(10, 11, 14);
     this.orbit.update();
@@ -96,6 +96,10 @@ export class CameraRig {
     else this.camera.layers.enable(HEAD_LAYER);
     this.smoothedTarget.copy(this.hero.worldPosition);
     this.update(1); // place la caméra tout de suite, sans glissement
+  }
+
+  setRoomSize(width: number, depth: number): void {
+    this.roomLimits = { halfW: width / 2, halfD: depth / 2 };
   }
 
   /** Change le personnage suivi par la caméra (en 1re et 3e personne). */

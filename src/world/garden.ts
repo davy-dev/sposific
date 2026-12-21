@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Character } from '../characters/character';
 import type { Interactable } from './interactable';
-import { box, mesh, type Footprint } from './room';
+import { box, mesh, type Footprint } from './shapes';
 
 export interface Garden {
   group: THREE.Group;
@@ -168,6 +168,10 @@ class Swing implements Interactable {
     actor.sitOn(this.seats[free.i], () => this.release(free.i));
   }
 
+  dispose(): void {
+    this.riders.forEach((_, i) => this.release(i));
+  }
+
   private release(i: number): void {
     const rider = this.riders[i];
     if (!rider) return;
@@ -221,6 +225,15 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
   const halfW = width / 2;
   const halfD = depth / 2;
   const group = new THREE.Group();
+  /**
+   * Les positions ci-dessous ont été choisies pour une maison de 12 × 9 m.
+   * Pour une autre taille, on décale ce qui est à côté de la maison et on
+   * étire ce qui est devant ou derrière, pour garder le même jardin autour.
+   */
+  const houseHalfW = houseWidth / 2;
+  const houseHalfD = houseDepth / 2;
+  const adaptX = (x: number) => (Math.abs(x) > 6 ? x + Math.sign(x) * (houseHalfW - 6) : (x * houseHalfW) / 6);
+  const adaptZ = (z: number) => (Math.abs(z) > 4.5 ? z + Math.sign(z) * (houseHalfD - 4.5) : (z * houseHalfD) / 4.5);
   const obstacles: Footprint[] = [];
 
   // Pelouse, avec des taches d'herbe plus foncée pour casser l'uniformité.
@@ -232,7 +245,7 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
   const patches: [number, number, number][] = [[-9, 7, 2.2], [8, 8, 1.8], [-10, -8, 2.5], [10, -6, 2], [3, 10, 1.5], [-4, -9, 1.7]];
   for (const [x, z, r] of patches) {
     const patch = mesh(new THREE.CylinderGeometry(r, r, 0.01, 7), 0x6db04d);
-    patch.position.set(x, -0.005, z);
+    patch.position.set(adaptX(x), -0.005, adaptZ(z));
     patch.castShadow = false;
     patch.raycast = () => {};
     group.add(patch);
@@ -255,7 +268,9 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
   }
 
   /** Pose un objet et enregistre son emprise au sol comme obstacle. */
-  const place = (object: THREE.Object3D, x: number, z: number, rotationY = 0, footprint?: number) => {
+  const place = (object: THREE.Object3D, baseX: number, baseZ: number, rotationY = 0, footprint?: number) => {
+    const x = adaptX(baseX);
+    const z = adaptZ(baseZ);
     object.position.set(x, 0, z);
     object.rotation.y = rotationY;
     group.add(object);
@@ -280,7 +295,7 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
   const flowerColors = [0xe0574f, 0x8e5fc9, 0xf0a23b, 0xff8fb1];
   [[-1.2, 6.0], [3.6, 6.1], [-8.6, 0.6], [8.7, -4.3], [-1, -6.4], [4.5, -6.6]].forEach(([x, z], i) => {
     const bed = flowers(flowerColors[i % flowerColors.length]);
-    bed.position.set(x, 0, z);
+    bed.position.set(adaptX(x), 0, adaptZ(z));
     group.add(bed); // on peut marcher dans les fleurs
   });
   place(bench(), -5, 8.3, Math.PI);

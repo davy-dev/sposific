@@ -1,4 +1,4 @@
-import type { Footprint } from '../world/room';
+import type { Footprint } from '../world/shapes';
 
 export interface Point {
   x: number;

@@ -28,6 +28,9 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 - V, ou les boutons en haut à droite : changer de vue
 - Clic sur un personnage : en prendre le contrôle (les autres se promènent seuls)
 - P, ou le bouton « Personnages » : ouvrir l'éditeur de personnages
+- Bouton « Météo » : la vraie météo de votre ville (service gratuit Open-Meteo, mise à jour tous les
+  quarts d'heure, jour et nuit compris), ou un temps choisi à la main : soleil, nuageux, couvert,
+  brouillard, pluie, neige, orage, nuit
 - E : agir sur ce que vise le petit rond au centre de l'écran (ou, en vue d'ensemble, sur l'objet le
   plus proche) : ouvrir ou fermer la porte d'entrée et le coffre à jouets, allumer la télé avec la
   télécommande de la table basse, s'asseoir sur la balançoire (E ou une touche de déplacement pour descendre)
@@ -55,6 +58,12 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/camera/cameraRig.ts` | Les trois vues de caméra et le passage de l'une à l'autre |
 | `src/world/room.ts` | La maison : murs, porte, meubles (et leur emprise au sol) |
 | `src/world/garden.ts` | Le jardin autour de la maison, et la balançoire |
+| `src/world/sky.ts` | Le ciel : nuages, pluie, neige, éclairs, nuit |
+| `src/weather/realWeather.ts` | La vraie météo (Open-Meteo) |
+| `src/ui/weatherPanel.ts` | Le panneau Météo |
+| `src/world/furniture.ts` | Le catalogue des meubles |
+| `src/world/layout.ts` | La description de la pièce (taille, couleurs, meubles), sauvegardée |
+| `src/world/world.ts` | La maison et le jardin, reconstruits quand la pièce change |
 | `src/world/interactable.ts` | Les objets qu'on utilise avec E (charnières, interrupteurs) |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
 | `src/characters/character.ts` | Le modèle 3D d'un personnage, son nom affiché et son animation de marche |

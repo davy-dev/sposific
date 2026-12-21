@@ -90,10 +90,15 @@ body {
 }
 
 /* --- Bouton et panneau des personnages --- */
-#cast-toggle {
+#top-left {
   position: fixed;
   top: 16px;
   left: 16px;
+  display: flex;
+  gap: 6px;
+}
+
+#top-left button {
   padding: 9px 14px;
   border: none;
   border-radius: 10px;
@@ -104,7 +109,7 @@ body {
   cursor: pointer;
 }
 
-#cast-toggle:hover {
+#top-left button:hover {
   background: rgba(40, 42, 56, 0.9);
 }
 
@@ -342,4 +347,74 @@ body {
   font-weight: 600;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* --- Panneau météo --- */
+.weather-panel {
+  position: fixed;
+  top: 60px;
+  left: 16px;
+  width: 300px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #181a24;
+  color: #e8e6f0;
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  display: none;
+  z-index: 5;
+}
+
+.weather-panel.open {
+  display: block;
+}
+
+.weather-panel h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.weather-panel .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.weather-panel button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #c9c6d6;
+  font: inherit;
+  cursor: pointer;
+}
+
+.weather-panel button.active,
+.weather-panel button.primary {
+  background: #e0574f;
+  color: #fff;
+}
+
+.city-search {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.city-search input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: inherit;
+}
+
+.weather-status {
+  margin: 0;
+  color: #9d9ab0;
+  line-height: 1.4;
 }

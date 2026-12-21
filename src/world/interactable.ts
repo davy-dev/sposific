@@ -11,6 +11,8 @@ export interface Interactable {
   /** Agir sur l'objet ; `actor` est le personnage qu'on contrôle. */
   interact(actor: Character): void;
   update(dt: number): void;
+  /** Appelé avant que l'objet disparaisse (la pièce est reconstruite). */
+  dispose?(): void;
   /** Appelé quand l'objet bloque le passage différemment (porte ouverte ou fermée). */
   onFootprintChange?: (footprint: Footprint | null) => void;
 }

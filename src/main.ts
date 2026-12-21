@@ -5,10 +5,11 @@ import { CameraRig, VIEW_LABELS, VIEW_ORDER, type ViewMode } from './camera/came
 import { Cast } from './characters/cast';
 import { HEAD_LAYER, type Character } from './characters/character';
 import { CastPanel } from './ui/castPanel';
-import { NavGrid } from './navigation/navGrid';
-import { createGarden } from './world/garden';
+import { WeatherPanel } from './ui/weatherPanel';
+import { Sky } from './world/sky';
 import type { Interactable } from './world/interactable';
-import { createRoom } from './world/room';
+import { loadLayout } from './world/layout';
+import { World } from './world/world';
 
 const container = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -27,14 +28,13 @@ labelRenderer.domElement.className = 'labels';
 container.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa8d8f0); // ciel
-scene.fog = new THREE.Fog(0xa8d8f0, 30, 70);
 
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 100);
 camera.layers.enable(HEAD_LAYER);
 
 // --- Lumières ------------------------------------------------------------
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5a4a6a, 1.1));
+const hemi = new THREE.HemisphereLight(0xfff4e0, 0x5a4a6a, 1.1);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.2);
 sun.position.set(8, 14, 9);
 sun.shadow.camera.far = 60;
@@ -49,24 +49,19 @@ sun.shadow.camera.layers.enable(HEAD_LAYER); // la tête projette aussi une ombr
 scene.add(sun);
 
 // --- Monde ---------------------------------------------------------------
-const room = createRoom();
-scene.add(room.group);
-const garden = createGarden(room.width, room.depth, room.doorway);
-scene.add(garden.group);
-// La grille de déplacement couvre tout le terrain : maison et jardin.
-const nav = new NavGrid(garden.width, garden.depth, [...room.obstacles, ...garden.obstacles], 0.25, garden.edgeMargin);
-// La porte bloque le passage différemment selon qu'elle est ouverte ou fermée.
-nav.setDynamicObstacle('porte', room.frontDoor.footprint);
-room.frontDoor.onFootprintChange = (footprint) => nav.setDynamicObstacle('porte', footprint);
-/** Tout ce qu'on peut utiliser avec E : porte, coffre, télé, balançoire. */
-const interactables: Interactable[] = [...room.interactables, ...garden.interactables];
+const world = new World(scene, loadLayout());
 
-const cast = new Cast(scene, nav);
+const cast = new Cast(scene, world.nav);
 /** Le personnage qu'on contrôle en ce moment. */
 const hero = (): Character => cast.selected;
 
-const rig = new CameraRig(camera, renderer.domElement, hero(), room.width, room.depth);
+const rig = new CameraRig(camera, renderer.domElement, hero(), world.room.width, world.room.depth);
 const panel = new CastPanel(cast, document.querySelector<HTMLButtonElement>('#cast-toggle')!);
+
+// Le ciel et la météo (nuages, pluie, neige, orage, nuit).
+const sky = new Sky(scene, sun, hemi);
+sky.setHouseSize(world.room.width, world.room.depth);
+new WeatherPanel(sky, document.querySelector<HTMLButtonElement>('#weather-toggle')!);
 const refreshPanel = cast.onChange;
 let lastSelected = cast.selected;
 cast.onChange = () => {
@@ -102,7 +97,7 @@ buttons.get(rig.mode)!.classList.add('active');
 
 function setView(mode: ViewMode): void {
   rig.setMode(mode);
-  room.cutaway.visible = mode !== 'overview';
+  world.room.cutaway.visible = mode !== 'overview';
   for (const [m, b] of buttons) b.classList.toggle('active', m === mode);
   updateLabels();
   // En 1re personne, le repère au sol gêne plus qu'il n'aide.
@@ -198,13 +193,13 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   // On accepte un clic sur le sol, un meuble ou un mur : le personnage va au plus près.
   // Les murs cachés en vue d'ensemble ne doivent pas intercepter le clic.
   const hit = raycaster
-    .intersectObjects([room.group, garden.group], true)
+    .intersectObjects([world.room.group, world.garden.group], true)
     .find((h) => isShown(h.object) && !h.object.userData.aimOnly);
   if (!hit) return;
 
   const target = { x: hit.point.x, z: hit.point.z };
   hero().leaveSeat?.(); // descendre de la balançoire pour aller ailleurs
-  const path = nav.findPath(hero().position, target);
+  const path = world.nav.findPath(hero().position, target);
   if (!path) return; // aucun endroit accessible près du clic
   hero().followPath(path);
   if (rig.mode === 'first-person') return;
@@ -229,7 +224,7 @@ const screenCenter = new THREE.Vector2(0, 0);
 
 function findInteractable(object: THREE.Object3D): Interactable | null {
   for (let o: THREE.Object3D | null = object; o; o = o.parent) {
-    const found = interactables.find((i) => i.target === o);
+    const found = world.interactables.find((i) => i.target === o);
     if (found) return found;
   }
   return null;
@@ -249,7 +244,7 @@ function nearestInteractable(maxDistance: number, ahead: THREE.Vector3 | null): 
   let best: Interactable | null = null;
   let bestDistance = maxDistance;
   const p = hero().worldPosition;
-  for (const i of interactables) {
+  for (const i of world.interactables) {
     const c = centerOf(i);
     const d = distanceToHero(c);
     if (d >= bestDistance) continue;
@@ -287,7 +282,7 @@ function updateAim(): void {
       raycaster.set(eye, direction);
     }
     // Le premier objet touché : on ne peut pas viser à travers un mur.
-    const hit = raycaster.intersectObjects([room.group, garden.group], true).find((h) => isShown(h.object));
+    const hit = raycaster.intersectObjects([world.room.group, world.garden.group], true).find((h) => isShown(h.object));
     if (hit && distanceToHero(hit.point) <= REACH) aimed = findInteractable(hit.object);
     if (!aimed) aimed = nearestInteractable(1.6, direction.setY(0).normalize());
   }
@@ -315,7 +310,8 @@ renderer.setAnimationLoop((time) => {
   }
 
   cast.update(dt);
-  for (const i of interactables) i.update(dt);
+  for (const i of world.interactables) i.update(dt);
+  sky.update(dt);
   if (!hero().isWalking) marker.visible = false;
   marker.rotation.z += dt * 1.5;
   const heroPos = hero().worldPosition;

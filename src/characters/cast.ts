@@ -26,7 +26,7 @@ export class Cast {
   /** Temps de pause restant avant la prochaine promenade, par personnage. */
   private readonly pauses = new Map<Character, number>();
   private readonly scene: THREE.Scene;
-  private readonly nav: NavGrid;
+  private nav: NavGrid;
 
   constructor(scene: THREE.Scene, nav: NavGrid) {
     this.scene = scene;
@@ -38,6 +38,15 @@ export class Cast {
       });
       this.characters[0].faceTowards(Math.PI * 1.2); // regarde vers le canapé
       this.select(this.characters[0]);
+    }
+  }
+
+  /** La pièce a changé : nouvelle grille, et on déplace ceux qui se retrouvent dans un meuble. */
+  setNav(nav: NavGrid): void {
+    this.nav = nav;
+    for (const c of this.characters) {
+      c.stop();
+      if (!c.isSeated && !nav.isWalkable(c.position)) c.setPosition(this.freeSpot());
     }
   }
 
