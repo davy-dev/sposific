@@ -31,6 +31,8 @@ export class CameraRig {
   private followDistance = 3.2;
   private readonly orbit: OrbitControls;
   private readonly smoothedTarget = new THREE.Vector3();
+  /** Position de la caméra en vue d'ensemble, retrouvée quand on y revient. */
+  private readonly savedOverviewPosition = new THREE.Vector3();
   private dragging: { x: number; y: number } | null = null;
   private readonly roomLimits: { halfW: number; halfD: number };
   private readonly camera: THREE.PerspectiveCamera;
@@ -76,11 +78,15 @@ export class CameraRig {
 
   setMode(mode: ViewMode): void {
     if (mode === this.mode) return;
+    if (this.mode === 'overview') this.savedOverviewPosition.copy(this.camera.position);
     this.mode = mode;
     this.orbit.enabled = mode === 'overview';
 
     if (mode === 'overview') {
       this.camera.layers.enable(HEAD_LAYER);
+      this.camera.position.copy(this.savedOverviewPosition);
+      this.camera.lookAt(this.orbit.target);
+      this.orbit.update();
       return;
     }
     // On part du regard du personnage pour que la transition soit naturelle.
