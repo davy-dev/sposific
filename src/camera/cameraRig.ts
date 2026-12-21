@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EYE_HEIGHT, HEAD_LAYER, type Character } from '../characters/character';
+
+export type ViewMode = 'overview' | 'third-person' | 'first-person';
+
+export const VIEW_LABELS: Record<ViewMode, string> = {
+  overview: "Vue d'ensemble",
+  'third-person': '3e personne',
+  'first-person': '1re personne',
+};
+
+export const VIEW_ORDER: ViewMode[] = ['overview', 'third-person', 'first-person'];
+
+const LOOK_SENSITIVITY = 0.005; // radians par pixel glissé
+const FOLLOW_SMOOTHING = 8; // plus grand = caméra plus collée au personnage
+
+/**
+ * Gère les trois façons de regarder la pièce :
+ * - vue d'ensemble : la caméra tourne autour de la pièce (OrbitControls) ;
+ * - 3e personne : la caméra suit le personnage, un peu derrière et au-dessus ;
+ * - 1re personne : la caméra est dans les yeux du personnage.
+ * En 3e et 1re personne, glisser la souris fait tourner le regard.
+ */
+export class CameraRig {
+  mode: ViewMode = 'overview';
+  /** Angle horizontal du regard en 3e et 1re personne. */
+  private yaw = 0;
+  /** Angle vertical du regard (positif = vers le bas). */
+  private pitch = 0.35;
+  private followDistance = 3.2;
+  private readonly orbit: OrbitControls;
+  private readonly smoothedTarget = new THREE.Vector3();
+  private dragging: { x: number; y: number } | null = null;
+  private readonly roomLimits: { halfW: number; halfD: number };
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly hero: Character;
+
+  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, hero: Character, roomWidth: number, roomDepth: number) {
+    this.camera = camera;
+    this.hero = hero;
+    this.roomLimits = { halfW: roomWidth / 2, halfD: roomDepth / 2 };
+
+    this.orbit = new OrbitControls(camera, dom);
+    this.orbit.target.set(-0.5, 0.6, -0.5);
+    this.orbit.enableDamping = true;
+    this.orbit.minDistance = 3;
+    this.orbit.maxDistance = 18;
+    this.orbit.maxPolarAngle = Math.PI / 2.15; // ne pas passer sous le sol
+    camera.position.set(6, 6.5, 8);
+    this.orbit.update();
+
+    dom.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) this.dragging = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointerup', () => (this.dragging = null));
+    window.addEventListener('pointermove', (e) => {
+      if (!this.dragging || this.mode === 'overview') return;
+      const dx = e.clientX - this.dragging.x;
+      const dy = e.clientY - this.dragging.y;
+      this.dragging = { x: e.clientX, y: e.clientY };
+      this.yaw -= dx * LOOK_SENSITIVITY;
+      // Glisser vers le bas fait regarder vers le bas, comme dans un jeu à la souris.
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * LOOK_SENSITIVITY, -1.2, 1.2);
+      if (this.mode === 'third-person') this.pitch = Math.max(this.pitch, -0.1);
+    });
+    dom.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.mode !== 'third-person') return;
+        this.followDistance = THREE.MathUtils.clamp(this.followDistance + e.deltaY * 0.003, 1.5, 7);
+      },
+      { passive: true },
+    );
+  }
+
+  setMode(mode: ViewMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.orbit.enabled = mode === 'overview';
+
+    if (mode === 'overview') {
+      this.camera.layers.enable(HEAD_LAYER);
+      return;
+    }
+    // On part du regard du personnage pour que la transition soit naturelle.
+    this.yaw = this.hero.facing + Math.PI;
+    this.pitch = mode === 'third-person' ? 0.35 : 0;
+    if (mode === 'first-person') this.camera.layers.disable(HEAD_LAYER);
+    else this.camera.layers.enable(HEAD_LAYER);
+    this.smoothedTarget.copy(this.hero.root.position);
+    this.update(1); // place la caméra tout de suite, sans glissement
+  }
+
+  /**
+   * Convertit une direction du clavier (avant/droite) en direction au sol,
+   * par rapport à l'endroit où regarde la caméra.
+   */
+  toGroundDirection(forward: number, right: number): { x: number; z: number } | null {
+    if (forward === 0 && right === 0) return null;
+    const view = new THREE.Vector3();
+    this.camera.getWorldDirection(view);
+    view.y = 0;
+    view.normalize();
+    const side = new THREE.Vector3(-view.z, 0, view.x); // à droite du regard
+    const move = view.multiplyScalar(forward).add(side.multiplyScalar(right)).normalize();
+    return { x: move.x, z: move.z };
+  }
+
+  update(dt: number): void {
+    if (this.mode === 'overview') {
+      this.orbit.update();
+      return;
+    }
+
+    const heroPos = this.hero.root.position;
+    this.smoothedTarget.lerp(heroPos, Math.min(1, dt * FOLLOW_SMOOTHING));
+
+    if (this.mode === 'first-person') {
+      // Pas de lissage ici : la caméra doit rester exactement dans la tête.
+      this.camera.position.set(heroPos.x, EYE_HEIGHT, heroPos.z);
+      // yaw pointe derrière le personnage en 3e personne : on regarde à l'opposé.
+      const lookYaw = this.yaw + Math.PI;
+      const look = new THREE.Vector3(
+        Math.sin(lookYaw) * Math.cos(this.pitch),
+        -Math.sin(this.pitch),
+        Math.cos(lookYaw) * Math.cos(this.pitch),
+      );
+      this.camera.lookAt(this.camera.position.clone().add(look));
+      return;
+    }
+
+    // 3e personne : la caméra est sur une sphère autour du personnage.
+    const focus = this.smoothedTarget.clone().setY(1.2);
+    const offset = new THREE.Vector3(
+      Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      Math.cos(this.yaw) * Math.cos(this.pitch),
+    ).multiplyScalar(this.followDistance);
+    const position = focus.clone().add(offset);
+    // Rester à l'intérieur de la pièce, entre les murs et sous le plafond.
+    const { halfW, halfD } = this.roomLimits;
+    const m = 0.15;
+    position.x = THREE.MathUtils.clamp(position.x, -halfW + m, halfW - m);
+    position.z = THREE.MathUtils.clamp(position.z, -halfD + m, halfD - m);
+    position.y = THREE.MathUtils.clamp(position.y, 0.3, 2.6 - m);
+    this.camera.position.copy(position);
+    this.camera.lookAt(focus);
+  }
+}

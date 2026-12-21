@@ -15,6 +15,11 @@ export interface Room {
   width: number;
   depth: number;
   obstacles: Footprint[];
+  /**
+   * Murs de devant, de droite et plafond : cachés en vue d'ensemble (effet
+   * maison de poupée), affichés en 1re et 3e personne pour fermer la pièce.
+   */
+  cutaway: THREE.Group;
 }
 
 const WALL_HEIGHT = 2.6;
@@ -205,6 +210,32 @@ export function createRoom(width = 8, depth = 6): Room {
   group.add(box(width, 0.1, 0.03, 0xffffff, 0, 0, -halfD + 0.015));
   group.add(box(0.03, 0.1, depth, 0xffffff, -halfW + 0.015, 0, 0));
 
+  // Murs amovibles. Ils ne projettent pas d'ombre, sinon ils cacheraient le soleil.
+  const cutaway = new THREE.Group();
+  cutaway.name = 'cutaway';
+  const noShadow = (m: THREE.Mesh) => {
+    m.castShadow = false;
+    return m;
+  };
+  cutaway.add(noShadow(box(width + WALL_THICKNESS * 2, WALL_HEIGHT, WALL_THICKNESS, wallColor, 0, 0, halfD + WALL_THICKNESS / 2)));
+  cutaway.add(noShadow(box(WALL_THICKNESS, WALL_HEIGHT, depth, wallColor, halfW + WALL_THICKNESS / 2, 0, 0)));
+  cutaway.add(noShadow(box(width, 0.1, 0.03, 0xffffff, 0, 0, halfD - 0.015)));
+  cutaway.add(noShadow(box(0.03, 0.1, depth, 0xffffff, halfW - 0.015, 0, 0)));
+  const ceiling = noShadow(box(width + WALL_THICKNESS * 2, 0.1, depth + WALL_THICKNESS * 2, 0xf4efe6, 0, WALL_HEIGHT, 0));
+  cutaway.add(ceiling);
+  // Une porte sur le mur de devant.
+  const door = noShadow(box(0.95, 2.05, 0.06, 0x8a5c34, 2.4, 0, halfD - 0.03));
+  cutaway.add(door);
+  const knob = noShadow(box(0.06, 0.06, 0.06, 0xd9b45a, 2.05, 1.0, halfD - 0.08));
+  cutaway.add(knob);
+  const sideWindow = windowFrame();
+  sideWindow.position.set(halfW - 0.02, 0.9, 0.3);
+  sideWindow.rotation.y = -Math.PI / 2;
+  sideWindow.traverse((o) => (o.castShadow = false));
+  cutaway.add(sideWindow);
+  cutaway.visible = false;
+  group.add(cutaway);
+
   const win = windowFrame();
   win.position.set(1.2, 0.9, -halfD + 0.02);
   group.add(win);
@@ -232,5 +263,5 @@ export function createRoom(width = 8, depth = 6): Room {
   place(floorLamp(), -2.0, -halfD + 0.4);
   place(plant(), -halfW + 0.45, 2.3);
 
-  return { group, floor, width, depth, obstacles };
+  return { group, floor, width, depth, obstacles, cutaway };
 }

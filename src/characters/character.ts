@@ -19,6 +19,15 @@ export const defaultAppearance: Appearance = {
 };
 
 const WALK_SPEED = 1.6; // mètres par seconde
+
+/**
+ * Calque 3D de la tête : la caméra à la première personne ne le dessine pas,
+ * pour ne pas voir l'intérieur de la tête du personnage.
+ */
+export const HEAD_LAYER = 1;
+
+/** Hauteur des yeux, utilisée par la caméra à la première personne. */
+export const EYE_HEIGHT = 1.42;
 const TURN_SPEED = 10; // vitesse de rotation (plus grand = plus vif)
 
 function part(geometry: THREE.BufferGeometry, color: number): THREE.Mesh {
@@ -53,6 +62,10 @@ export class Character {
   private readonly leftLeg: THREE.Group;
   private readonly rightLeg: THREE.Group;
   private path: Point[] = [];
+  /** Direction demandée au clavier (null si aucune touche n'est enfoncée). */
+  private steering: Point | null = null;
+  /** Indique si le personnage peut se tenir à un endroit (murs, meubles). */
+  canStandAt: (p: Point) => boolean = () => true;
   private walkCycle = 0;
   private heading = 0;
 
@@ -97,6 +110,11 @@ export class Character {
     this.leftLeg.position.set(-0.11, 0.7, 0);
     this.rightLeg.position.set(0.11, 0.7, 0);
     this.body.add(this.leftLeg, this.rightLeg);
+
+    // Tête, cheveux et yeux sont les seules pièces placées au-dessus de 1,3 m.
+    for (const headPart of this.body.children.filter((c) => c.position.y > 1.3)) {
+      headPart.layers.set(HEAD_LAYER);
+    }
   }
 
   get position(): Point {
@@ -107,18 +125,49 @@ export class Character {
     this.root.position.set(p.x, 0, p.z);
   }
 
+  /** Tourne le personnage vers un angle (0 = vers +z), sans animation. */
+  faceTowards(angle: number): void {
+    this.heading = angle;
+    this.root.rotation.y = angle;
+  }
+
   /** Remplace le chemin en cours par un nouveau. */
   followPath(path: Point[]): void {
     this.path = path;
   }
 
+  /** Direction orientée en mètres au sol ; null pour s'arrêter. Annule le chemin en cours. */
+  steer(direction: Point | null): void {
+    this.steering = direction;
+    if (direction) this.path = [];
+  }
+
   get isWalking(): boolean {
-    return this.path.length > 0;
+    return this.path.length > 0 || this.steering !== null;
+  }
+
+  /** L'angle vers lequel le personnage regarde (0 = vers +z). */
+  get facing(): number {
+    return this.root.rotation.y;
   }
 
   update(dt: number): void {
     const target = this.path[0];
-    if (target) {
+    if (this.steering) {
+      const { x: sx, z: sz } = this.steering;
+      const step = WALK_SPEED * dt;
+      const { x, z } = this.root.position;
+      // On essaie d'avancer, sinon de glisser le long de l'obstacle.
+      if (this.canStandAt({ x: x + sx * step, z: z + sz * step })) {
+        this.root.position.x += sx * step;
+        this.root.position.z += sz * step;
+      } else if (this.canStandAt({ x: x + sx * step, z })) {
+        this.root.position.x += sx * step;
+      } else if (this.canStandAt({ x, z: z + sz * step })) {
+        this.root.position.z += sz * step;
+      }
+      this.heading = Math.atan2(sx, sz);
+    } else if (target) {
       const dx = target.x - this.root.position.x;
       const dz = target.z - this.root.position.z;
       const distance = Math.hypot(dx, dz);
