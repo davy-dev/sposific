@@ -34,6 +34,8 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 
 ## Les personnages
 
+La famille de départ : Cameron (le grand frère), Keyliah (la petite sœur), Rudy (le papa) et Leila (la maman).
+
 Le panneau « Personnages » liste la troupe (jusqu'à 12) et permet, pour le personnage contrôlé,
 de changer son nom, sa taille, sa carrure, sa peau, sa coiffure, ses couleurs de vêtements et
 son accessoire, ou de tout tirer au hasard. La troupe et les positions sont gardées dans le

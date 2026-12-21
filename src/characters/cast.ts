@@ -3,7 +3,8 @@ import type { NavGrid, Point } from '../navigation/navGrid';
 import { randomAppearance, sanitizeAppearance, starterCast, type Appearance } from './appearance';
 import { Character } from './character';
 
-const STORAGE_KEY = 'sposific.cast.v1';
+// v2 : la famille Cameron, Keyliah, Rudy et Leila remplace la première troupe.
+const STORAGE_KEY = 'sposific.cast.v2';
 const MAX_CHARACTERS = 12;
 const CONTROLLED_SPEED = 1.6;
 const WANDER_SPEED = 1.0;
@@ -32,7 +33,7 @@ export class Cast {
     this.nav = nav;
     if (!this.load()) {
       starterCast.forEach((appearance, i) => {
-        const spots: Point[] = [{ x: 1.5, z: 1.5 }, { x: 2.6, z: -1.2 }, { x: -2.2, z: 1.6 }];
+        const spots: Point[] = [{ x: 1.5, z: 1.5 }, { x: 2.6, z: -1.2 }, { x: -2.2, z: 1.6 }, { x: 0.4, z: 2.2 }];
         this.add(appearance, spots[i]);
       });
       this.characters[0].faceTowards(Math.PI * 1.2); // regarde vers le canapé

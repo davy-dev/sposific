@@ -47,8 +47,8 @@ export const PALETTES = {
 } as const;
 
 export const defaultAppearance: Appearance = {
-  name: 'Léo',
-  height: 1,
+  name: 'Cameron',
+  height: 0.9,
   build: 1,
   skin: 0xf1c27d,
   hairStyle: 'court',
@@ -60,12 +60,14 @@ export const defaultAppearance: Appearance = {
   accessoryColor: 0x2a2a2a,
 };
 
-/** La petite troupe présente au tout premier lancement. */
+/** La famille présente au tout premier lancement. */
 export const starterCast: Appearance[] = [
+  // Cameron, le grand frère au t-shirt rouge
   defaultAppearance,
+  // Keyliah, la petite sœur
   {
-    name: 'Mila',
-    height: 0.8,
+    name: 'Keyliah',
+    height: 0.78,
     build: 0.9,
     skin: 0xc68642,
     hairStyle: 'queue',
@@ -76,18 +78,33 @@ export const starterCast: Appearance[] = [
     accessory: 'noeud',
     accessoryColor: 0xe0574f,
   },
+  // Rudy, le papa
   {
-    name: 'Papi Jo',
-    height: 1.02,
+    name: 'Rudy',
+    height: 1.06,
     build: 1.2,
-    skin: 0xffdbac,
-    hairStyle: 'chauve',
-    hair: 0xb0b0b0,
+    skin: 0xe0ac69,
+    hairStyle: 'court',
+    hair: 0x1c1c1c,
     shirt: 0x5fb36a,
     pants: 0x7a4a2a,
     shoes: 0x7a4a2a,
     accessory: 'lunettes',
     accessoryColor: 0x2a2a2a,
+  },
+  // Leila, la maman
+  {
+    name: 'Leila',
+    height: 1.0,
+    build: 0.9,
+    skin: 0xe0ac69,
+    hairStyle: 'long',
+    hair: 0x7a4a2a,
+    shirt: 0x8e5fc9,
+    pants: 0x2a2a2a,
+    shoes: 0xe0574f,
+    accessory: 'aucun',
+    accessoryColor: 0xf2d34f,
   },
 ];
 
