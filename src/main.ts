@@ -341,6 +341,30 @@ function updateAim(): void {
   if (aimed) actionHint.textContent = `E : ${aimed.hint(hero())}`;
 }
 
+// --- Qualité automatique ------------------------------------------------------
+// Si l'ordinateur peine (moins de 45 images par seconde), on calcule un peu moins
+// de pixels ; s'il est à l'aise, on revient à la pleine définition.
+let aimTimer = 0;
+const maxPixelRatio = Math.min(window.devicePixelRatio, 2);
+let pixelRatio = maxPixelRatio;
+let frameTimes = 0;
+let frameCount = 0;
+function adaptQuality(dt: number): void {
+  frameTimes += dt;
+  frameCount++;
+  if (frameTimes < 2) return;
+  const average = frameTimes / frameCount;
+  frameTimes = 0;
+  frameCount = 0;
+  let next = pixelRatio;
+  if (average > 1 / 45 && pixelRatio > 0.75) next = Math.max(0.75, pixelRatio - 0.25);
+  else if (average < 1 / 58 && pixelRatio < maxPixelRatio) next = Math.min(maxPixelRatio, pixelRatio + 0.25);
+  if (next !== pixelRatio) {
+    pixelRatio = next;
+    renderer.setPixelRatio(pixelRatio);
+  }
+}
+
 // --- Boucle principale -----------------------------------------------------
 const timer = new THREE.Timer();
 timer.connect(document); // met le temps en pause quand l'onglet est caché
@@ -382,7 +406,13 @@ renderer.setAnimationLoop((time) => {
   selectionRing.position.z = heroPos.z;
   selectionRing.visible = rig.mode !== 'first-person' && !hero().isSeated;
   rig.update(dt);
-  updateAim();
+  // Viser ne demande pas d'être refait à chaque image : 10 fois par seconde suffit.
+  aimTimer -= dt;
+  if (aimTimer <= 0) {
+    aimTimer = 0.1;
+    updateAim();
+  }
+  adaptQuality(dt);
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 });

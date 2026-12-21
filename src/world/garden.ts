@@ -109,6 +109,7 @@ function swingFrame(): { group: THREE.Group; seats: THREE.Group[]; pivots: THREE
   const pivots: THREE.Group[] = [];
   for (const x of [-0.4, 0.4]) {
     const pivot = new THREE.Group();
+    pivot.userData.mergeRoot = true; // il se balance : regroupé à part
     pivot.position.set(x, SWING_BAR_Y, 0);
     const ropeLength = SWING_BAR_Y - SWING_SEAT_Y;
     for (const ropeX of [-0.18, 0.18]) {

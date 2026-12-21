@@ -90,6 +90,7 @@ export function createRoom(layout: RoomLayout): Room {
   // Murs amovibles. Ils ne projettent pas d'ombre, sinon ils cacheraient le soleil.
   const cutaway = new THREE.Group();
   cutaway.name = 'cutaway';
+  cutaway.userData.mergeRoot = true;
   const noShadow = (m: THREE.Mesh) => {
     m.castShadow = false;
     return m;

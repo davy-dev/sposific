@@ -45,6 +45,7 @@ export class Hinged implements Interactable {
   constructor(options: HingedOptions) {
     this.options = options;
     this.target = options.target ?? options.pivot;
+    options.pivot.userData.mergeRoot = true; // la partie qui pivote est regroupée à part
     this.isOpen = options.startOpen;
     options.pivot.rotation[options.axis] = this.isOpen ? options.openAngle : options.closedAngle;
   }

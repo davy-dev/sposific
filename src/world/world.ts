@@ -4,6 +4,7 @@ import { createGarden, type Garden } from './garden';
 import type { Interactable } from './interactable';
 import type { RoomLayout } from './layout';
 import { createRoom, type Room } from './room';
+import { mergeStatic } from './merge';
 import { BUILDING_DEPTH, createBuilding, type Building } from './building';
 import type { Car } from './car';
 import { createStreet, STREET_DEPTH, type Street } from './street';
@@ -82,6 +83,14 @@ export class World {
       ...this.building.interactables,
       ...this.street.parked,
     ];
+    // Le décor immobile est regroupé pour être dessiné bien plus vite ;
+    // ce qui bouge ou qu'on utilise reste à part.
+    for (const i of this.interactables) i.target.userData.noMerge = true;
+    for (const car of this.street.traffic) car.target.userData.noMerge = true;
+    for (const group of this.groups) mergeStatic(group);
+    // Puis, dans chaque objet laissé à part, ses propres petits morceaux.
+    const objects = new Set<THREE.Object3D>([...this.interactables.map((i) => i.target), ...this.street.traffic.map((c) => c.target), ...this.room.items.values()]);
+    for (const o of objects) mergeStatic(o);
   }
 
   /** Tous les groupes 3D du monde (pour les clics et la visée). */

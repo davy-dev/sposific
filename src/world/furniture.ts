@@ -248,6 +248,174 @@ function desk(): THREE.Group {
   return g;
 }
 
+
+// --- Chambres, cuisine et salle de bain ---------------------------------------
+
+function kidBed(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(1.0, 0.25, 1.7, 0xf2f2f2, 0, 0.1, 0)); // cadre blanc
+  g.add(box(0.92, 0.16, 1.6, 0xf4efe6, 0, 0.35, 0)); // matelas
+  g.add(box(0.94, 0.06, 1.1, 0xf0a23b, 0, 0.5, 0.25)); // couette
+  for (const z of [0.05, 0.45]) g.add(box(0.2, 0.065, 0.2, 0xe0574f, 0.2, 0.53, z)); // étoiles
+  g.add(box(0.5, 0.1, 0.3, 0xffffff, 0, 0.5, -0.62)); // oreiller
+  g.add(box(1.0, 0.75, 0.06, 0xf2f2f2, 0, 0.1, -0.86)); // tête de lit
+  g.add(box(1.0, 0.45, 0.06, 0xf2f2f2, 0, 0.1, 0.86));
+  return g;
+}
+
+function wardrobe(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(1.2, 1.9, 0.6, 0xd8c3a0, 0, 0, 0));
+  g.add(noShadowBox(0.01, 1.8, 0.02, 0x8a6e4b, 0, 0.05, 0.31)); // séparation des portes
+  for (const x of [-0.08, 0.08]) g.add(box(0.03, 0.18, 0.04, 0x6b5a45, x, 0.9, 0.32)); // poignées
+  return g;
+}
+
+function nightstand(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.45, 0.5, 0.4, 0xb08a5a, 0, 0, 0));
+  g.add(noShadowBox(0.3, 0.02, 0.01, 0x6b4a32, 0, 0.32, 0.2));
+  // Petite lampe de chevet.
+  g.add(box(0.1, 0.03, 0.1, 0x3b3f4a, 0.08, 0.5, -0.05));
+  g.add(box(0.03, 0.22, 0.03, 0x3b3f4a, 0.08, 0.53, -0.05));
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.14, 6, 1, true), new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.5, side: THREE.DoubleSide, flatShading: true }));
+  shade.position.set(0.08, 0.8, -0.05);
+  g.add(shade);
+  return g;
+}
+
+/** Un élément bas de cuisine, avec son plan de travail. */
+function counterBase(g: THREE.Group, width = 1.2): void {
+  g.add(box(width, 0.82, 0.6, 0xf4f4f4, 0, 0, 0));
+  g.add(noShadowBox(width + 0.02, 0.05, 0.62, 0x5a5f66, 0, 0.82, 0));
+  for (let x = -width / 2 + 0.3; x < width / 2; x += 0.6) g.add(noShadowBox(0.2, 0.03, 0.02, 0x9aa1a8, x, 0.65, 0.31));
+}
+
+function counter(): THREE.Group {
+  const g = new THREE.Group();
+  counterBase(g);
+  g.add(box(0.3, 0.12, 0.2, 0xd9c49a, -0.3, 0.87, -0.1)); // planche à découper
+  g.add(box(0.16, 0.22, 0.16, 0xe0574f, 0.35, 0.87, -0.12)); // boîte
+  return g;
+}
+
+function kitchenSink(): THREE.Group {
+  const g = new THREE.Group();
+  counterBase(g);
+  g.add(noShadowBox(0.5, 0.02, 0.38, 0xbfc5cc, 0, 0.865, 0.02)); // bac
+  g.add(box(0.04, 0.3, 0.04, 0xbfc5cc, 0, 0.87, -0.22)); // robinet
+  g.add(box(0.04, 0.04, 0.18, 0xbfc5cc, 0, 1.15, -0.14));
+  return g;
+}
+
+/** La cuisinière : E allume les plaques, qui rougissent. */
+function stove(): FurnitureBuild {
+  const g = new THREE.Group();
+  g.add(box(0.7, 0.82, 0.62, 0xf4f4f4, 0, 0, 0));
+  g.add(noShadowBox(0.72, 0.04, 0.64, 0x2b2b2b, 0, 0.82, 0));
+  g.add(noShadowBox(0.55, 0.35, 0.02, 0x2b2b2b, 0, 0.25, 0.31)); // vitre du four
+  g.add(noShadowBox(0.45, 0.03, 0.03, 0xbfc5cc, 0, 0.66, 0.33)); // poignée
+  const burnerMaterial = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, flatShading: true });
+  for (const [x, z] of [[-0.17, -0.14], [0.17, -0.14], [-0.17, 0.14], [0.17, 0.14]]) {
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 10), burnerMaterial);
+    burner.position.set(x, 0.865, z);
+    g.add(burner);
+  }
+  const pan = new THREE.Group();
+  pan.add(box(0.26, 0.1, 0.26, 0x6b6f78, 0, 0, 0));
+  pan.add(box(0.22, 0.03, 0.04, 0x2b2b2b, 0.22, 0.06, 0));
+  pan.position.set(-0.17, 0.87, 0.14);
+  g.add(pan);
+  const sw = new Switch({
+    target: g,
+    name: 'la cuisinière',
+    onChange: (on) => {
+      burnerMaterial.color.set(on ? 0xd8452b : 0x3a3a3a);
+      burnerMaterial.emissive.set(on ? 0xc0301a : 0x000000);
+    },
+  });
+  return { object: g, interactables: [sw] };
+}
+
+/** Le frigo : E ouvre la porte. */
+function fridge(): FurnitureBuild {
+  const g = new THREE.Group();
+  g.add(box(0.75, 1.85, 0.68, 0xe8ecef, 0, 0, 0));
+  g.add(box(0.68, 1.75, 0.02, 0xfafafa, 0, 0.05, 0.3)); // intérieur
+  for (const y of [0.5, 0.9, 1.3]) g.add(noShadowBox(0.66, 0.02, 0.5, 0xd9dee2, 0, y, 0.05)); // étagères
+  g.add(box(0.15, 0.2, 0.12, 0xf4f4f4, -0.18, 0.92, 0.1)); // lait
+  g.add(box(0.2, 0.12, 0.15, 0xe0574f, 0.15, 0.52, 0.1)); // tomates
+  g.add(box(0.18, 0.14, 0.14, 0x4caf7a, 0.1, 1.32, 0.05));
+  const pivot = new THREE.Group();
+  pivot.position.set(0.375, 0, 0.34);
+  pivot.add(box(0.75, 1.83, 0.06, 0xe8ecef, -0.375, 0.01, 0.03));
+  pivot.add(noShadowBox(0.04, 0.5, 0.05, 0x9aa1a8, -0.68, 0.9, 0.08));
+  g.add(pivot);
+  const door = new Hinged({ pivot, target: g, axis: 'y', closedAngle: 0, openAngle: 1.9, startOpen: false, name: 'le frigo' });
+  return { object: g, interactables: [door] };
+}
+
+function bathtub(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.8, 0.55, 1.6, 0xf8f8f8, 0, 0, 0));
+  g.add(noShadowBox(0.62, 0.02, 1.42, 0x8fc8e8, 0, 0.45, 0)); // eau
+  g.add(box(0.04, 0.25, 0.04, 0xbfc5cc, 0, 0.55, -0.72));
+  g.add(box(0.12, 0.08, 0.1, 0xf2d15c, 0.15, 0.47, 0.3)); // canard
+  g.add(box(0.06, 0.06, 0.06, 0xf2d15c, 0.15, 0.53, 0.36));
+  return g;
+}
+
+function toilet(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.36, 0.38, 0.5, 0xf8f8f8, 0, 0, 0.05));
+  g.add(box(0.4, 0.05, 0.45, 0xffffff, 0, 0.38, 0.07)); // abattant
+  g.add(box(0.42, 0.45, 0.18, 0xf8f8f8, 0, 0.38, -0.24)); // réservoir
+  g.add(noShadowBox(0.1, 0.02, 0.06, 0xbfc5cc, 0, 0.84, -0.24));
+  return g;
+}
+
+function washbasin(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.7, 0.78, 0.45, 0x9cc9e4, 0, 0, 0)); // meuble
+  g.add(box(0.6, 0.1, 0.42, 0xf8f8f8, 0, 0.78, 0)); // vasque
+  g.add(box(0.03, 0.18, 0.03, 0xbfc5cc, 0, 0.88, -0.15));
+  g.add(box(0.55, 0.65, 0.03, 0xcfe7f5, 0, 1.15, -0.22)); // miroir
+  g.add(noShadowBox(0.61, 0.71, 0.02, 0xffffff, 0, 1.12, -0.235));
+  g.add(box(0.06, 0.15, 0.06, 0xe0574f, 0.22, 0.88, 0.05)); // brosse à dents
+  return g;
+}
+
+/** La machine à laver : E la met en route, le tambour tourne. */
+function washingMachine(): FurnitureBuild {
+  const g = new THREE.Group();
+  g.add(box(0.6, 0.85, 0.6, 0xf4f4f4, 0, 0, 0));
+  const drum = new THREE.Group();
+  drum.userData.mergeRoot = true;
+  drum.position.set(0, 0.42, 0.31);
+  const ring = mesh(new THREE.TorusGeometry(0.19, 0.035, 5, 12), 0x9aa1a8);
+  const glassDisc = mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 12), 0x6aa6c9);
+  glassDisc.rotation.x = Math.PI / 2;
+  const sock = box(0.08, 0.05, 0.01, 0xe0574f, 0.07, 0, 0.012);
+  drum.add(ring, glassDisc, sock);
+  g.add(drum);
+  g.add(noShadowBox(0.12, 0.06, 0.02, 0x2b2b2b, 0.17, 0.75, 0.31));
+  const sw = new Switch({
+    target: g,
+    name: 'la machine à laver',
+    onChange: () => {},
+    onUpdate: (on, dt) => {
+      if (on) drum.rotation.z += dt * 8;
+    },
+  });
+  return { object: g, interactables: [sw] };
+}
+
+function noShadowBox(w: number, h: number, d: number, color: number, x: number, y: number, z: number): THREE.Mesh {
+  const m = box(w, h, d, color, x, y, z);
+  m.castShadow = false;
+  return m;
+}
+
 /** Ce qu'un meuble apporte une fois construit : l'objet 3D et, parfois, des actions (E). */
 export interface FurnitureBuild {
   object: THREE.Object3D;
@@ -337,6 +505,17 @@ export const CATALOGUE = {
   lit: { label: 'Lit', build: simple(bed) },
   bureau: { label: 'Bureau', build: simple(desk) },
   'coffre-jouets': { label: 'Coffre à jouets', build: toyChest },
+  'lit-enfant': { label: "Lit d'enfant", build: simple(kidBed) },
+  armoire: { label: 'Armoire', build: simple(wardrobe) },
+  'table-de-nuit': { label: 'Table de nuit', build: simple(nightstand) },
+  'plan-travail': { label: 'Plan de travail', build: simple(counter) },
+  evier: { label: 'Évier', build: simple(kitchenSink) },
+  cuisiniere: { label: 'Cuisinière', build: stove },
+  frigo: { label: 'Frigo', build: fridge },
+  baignoire: { label: 'Baignoire', build: simple(bathtub) },
+  toilettes: { label: 'Toilettes', build: sittable(toilet, [[0, 0.42, 0.12]], 'les toilettes') },
+  lavabo: { label: 'Lavabo', build: simple(washbasin) },
+  'machine-laver': { label: 'Machine à laver', build: washingMachine },
   tapis: { label: 'Grand tapis', walkable: true, build: simple(() => rug(1.7)) },
   'tapis-vert': { label: 'Tapis vert', walkable: true, build: simple(() => rug(1.4, 0xb8c4a8)) },
   'tapis-bleu': { label: 'Petit tapis bleu', walkable: true, build: simple(() => rug(1.1, 0x9fc7e8)) },

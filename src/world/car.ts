@@ -82,6 +82,7 @@ function carModel(color: number): { group: THREE.Group; wheels: THREE.Object3D[]
   for (const sx of [-1, 1]) {
     for (const z of [l * 0.32, -l * 0.32]) {
       const holder = new THREE.Group();
+      holder.userData.mergeRoot = true; // la roue tourne : regroupée à part
       holder.position.set(sx * (w / 2 - 0.05), 0.24, z);
       const tyre = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 8), 0x1f1f1f);
       tyre.rotation.z = Math.PI / 2;

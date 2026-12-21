@@ -80,6 +80,8 @@ export function createBuilding(cx: number, cz: number): Building {
   group.position.set(cx, 0, cz);
   const upper = new THREE.Group(); // étages, toit et plafond du rez-de-chaussée
   const front = new THREE.Group(); // façade du rez-de-chaussée
+  upper.userData.mergeRoot = true; // on les cache à part : regroupés séparément
+  front.userData.mergeRoot = true;
   group.add(upper, front);
   const hw = BUILDING_WIDTH / 2;
   const hd = BUILDING_DEPTH / 2;
@@ -226,9 +228,6 @@ export function createBuilding(cx: number, cz: number): Building {
   mailboxes.position.set(wallX - T / 2 - 0.13, 0, -2.4);
   group.add(mailboxes);
   block(wallX - 0.45, wallX, -3.1, -1.7);
-  const hallLight = new THREE.PointLight(0xffe2b8, 4, 9, 1.6);
-  hallLight.position.set(-5, 2.6, 0);
-  group.add(hallLight);
 
   // --- L'appartement : séjour avec cuisine, et chambre ------------------------
   const interactables: Interactable[] = [entranceDoor, aptDoor];
@@ -271,11 +270,6 @@ export function createBuilding(cx: number, cz: number): Building {
   place('bibliotheque', 5.2, 4.55, Math.PI);
   place('plante', 4.0, -4.5);
   place('tapis-vert', 5.6, -1.0);
-  const livingLight = new THREE.PointLight(0xffe2b8, 5, 10, 1.6);
-  livingLight.position.set(0.5, 2.6, 0);
-  const bedLight = new THREE.PointLight(0xffe2b8, 3, 7, 1.6);
-  bedLight.position.set(5.8, 2.6, 0);
-  group.add(livingLight, bedLight);
 
   // --- Étages (décor) et toit ----------------------------------------------
   for (let f = 1; f <= FLOORS; f++) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStatic } from './merge';
 
 export const WEATHERS = ['soleil', 'nuageux', 'couvert', 'brouillard', 'pluie', 'neige', 'orage'] as const;
 export type Weather = (typeof WEATHERS)[number];
@@ -108,6 +109,7 @@ export class Sky {
 
     for (let i = 0; i < MAX_CLOUDS; i++) {
       const c = cloud(this.cloudMaterial);
+      mergeStatic(c);
       // Bien au-dessus de la caméra la plus haute, pour ne jamais cacher la maison.
       c.position.set((Math.random() * 2 - 1) * 80, 40 + Math.random() * 10, (Math.random() * 2 - 1) * 70);
       c.scale.setScalar(2.2 + Math.random() * 1.8);
@@ -120,6 +122,7 @@ export class Sky {
     // Nuages bas, loin derrière le jardin : on les voit à l'horizon.
     for (let i = 0; i < HORIZON_CLOUDS; i++) {
       const c = cloud(this.cloudMaterial);
+      mergeStatic(c);
       // Ordre mélangé : même avec peu de nuages, ils sont répartis tout autour.
       const angle = (((i * 9) % HORIZON_CLOUDS) / HORIZON_CLOUDS) * Math.PI * 2 + Math.random() * 0.2;
       // Un sur deux flotte plus bas, au-delà du bord du jardin : c'est la bande de ciel
