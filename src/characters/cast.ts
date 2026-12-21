@@ -3,8 +3,8 @@ import type { NavGrid, Point } from '../navigation/navGrid';
 import { randomAppearance, sanitizeAppearance, starterCast, type Appearance } from './appearance';
 import { Character } from './character';
 
-// v2 : la famille Cameron, Keyliah, Rudy et Leila remplace la première troupe.
-const STORAGE_KEY = 'sposific.cast.v2';
+// v3 : la famille Camron, Keyliah, Rudy et Leila (avec la bonne orthographe).
+const STORAGE_KEY = 'sposific.cast.v3';
 const MAX_CHARACTERS = 12;
 const CONTROLLED_SPEED = 1.6;
 const WANDER_SPEED = 1.0;

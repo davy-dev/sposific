@@ -47,7 +47,7 @@ export const PALETTES = {
 } as const;
 
 export const defaultAppearance: Appearance = {
-  name: 'Cameron',
+  name: 'Camron',
   height: 0.9,
   build: 1,
   skin: 0xf1c27d,
@@ -62,7 +62,7 @@ export const defaultAppearance: Appearance = {
 
 /** La famille présente au tout premier lancement. */
 export const starterCast: Appearance[] = [
-  // Cameron, le grand frère au t-shirt rouge
+  // Camron, le grand frère au t-shirt rouge
   defaultAppearance,
   // Keyliah, la petite sœur
   {
