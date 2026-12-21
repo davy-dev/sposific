@@ -26,6 +26,12 @@ export interface Room {
   frontDoor: Hinged;
   /** Les meubles posés, par identifiant. */
   items: Map<string, THREE.Object3D>;
+  /** Les cloisons entre les pièces, avec leurs portes. */
+  partitions: THREE.Group;
+  /** Les portes des pièces (chambres, salle de bain), avec leur nom pour la grille de déplacement. */
+  innerDoors: { name: string; door: Hinged }[];
+  /** Vue d'ensemble : on cache les murs avant et on abaisse les cloisons pour voir dans les pièces. */
+  setOverview(overview: boolean): void;
 }
 
 export const WALL_HEIGHT = 2.6;
@@ -173,8 +179,97 @@ export function createRoom(layout: RoomLayout): Room {
   win.position.set(Math.min(0.4, halfW - 1), 0.9, -halfD + 0.02);
   group.add(win);
 
+  // Les cloisons entre les pièces, avec une porte qu'on ouvre et ferme avec E.
+  const partitions = new THREE.Group();
+  partitions.userData.mergeRoot = true;
+  group.add(partitions);
+  const innerDoors: { name: string; door: Hinged }[] = [];
+  const INNER_DOOR = 1.1;
+  const INNER_DOOR_HEIGHT = 2.05;
+  const pt = 0.12; // épaisseur d'une cloison
+  const doorColors = [0xf2f2f2, 0x9cc9e4, 0xf2f2f2, 0xf5d0a9];
+  layout.walls.forEach((wall, wi) => {
+    const ax = (wall.ax - 0.5) * width;
+    const az = (wall.az - 0.5) * depth;
+    const bx = (wall.bx - 0.5) * width;
+    const bz = (wall.bz - 0.5) * depth;
+    const alongX = Math.abs(bx - ax) >= Math.abs(bz - az);
+    const start = alongX ? Math.min(ax, bx) : Math.min(az, bz);
+    const end = alongX ? Math.max(ax, bx) : Math.max(az, bz);
+    const fixed = alongX ? az : ax;
+    const length = end - start;
+    const doors = wall.doors.map((t) => start + t * length).sort((a, b) => a - b);
+    /** Un morceau de cloison entre a et b (le long de la cloison), de la hauteur h posé à y. */
+    const piece = (a: number, b: number, y: number, h: number) => {
+      if (b - a < 0.01) return;
+      const mid = (a + b) / 2;
+      const m = alongX ? box(b - a, h, pt, wallColor, mid, y, fixed) : box(pt, h, b - a, wallColor, fixed, y, mid);
+      partitions.add(m);
+      if (y === 0) {
+        const margin = 0.15;
+        obstacles.push(
+          alongX
+            ? { minX: a - margin, maxX: b + margin, minZ: fixed - pt / 2 - margin, maxZ: fixed + pt / 2 + margin }
+            : { minX: fixed - pt / 2 - margin, maxX: fixed + pt / 2 + margin, minZ: a - margin, maxZ: b + margin },
+        );
+      }
+    };
+    let cursor = start;
+    doors.forEach((center, di) => {
+      const d0 = Math.max(start, center - INNER_DOOR / 2);
+      const d1 = Math.min(end, center + INNER_DOOR / 2);
+      piece(cursor, d0, 0, WALL_HEIGHT);
+      piece(d0, d1, INNER_DOOR_HEIGHT, WALL_HEIGHT - INNER_DOOR_HEIGHT); // au-dessus de la porte
+      cursor = d1;
+      // Le battant, sur sa charnière au bord de l'ouverture.
+      const leaf = d1 - d0 - 0.06;
+      const pivot = new THREE.Group();
+      const color = doorColors[(wi + di) % doorColors.length];
+      if (alongX) {
+        pivot.position.set(d0 + 0.03, 0, fixed);
+        pivot.add(box(leaf, INNER_DOOR_HEIGHT - 0.04, 0.05, color, leaf / 2, 0, 0));
+        pivot.add(box(0.06, 0.05, 0.08, 0xd4af37, leaf - 0.1, 1.0, 0));
+      } else {
+        pivot.position.set(fixed, 0, d0 + 0.03);
+        pivot.add(box(0.05, INNER_DOOR_HEIGHT - 0.04, leaf, color, 0, 0, leaf / 2));
+        pivot.add(box(0.08, 0.05, 0.06, 0xd4af37, 0, 1.0, leaf - 0.1));
+      }
+      const target = new THREE.Group();
+      const zone = new THREE.Mesh(
+        alongX ? new THREE.BoxGeometry(d1 - d0, INNER_DOOR_HEIGHT, pt) : new THREE.BoxGeometry(pt, INNER_DOOR_HEIGHT, d1 - d0),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      zone.position.set(alongX ? (d0 + d1) / 2 : fixed, INNER_DOOR_HEIGHT / 2, alongX ? fixed : (d0 + d1) / 2);
+      zone.userData.aimOnly = true;
+      target.add(pivot, zone);
+      partitions.add(target);
+      const m = 0.15;
+      // Le battant s'ouvre vers l'avant de la maison (+z) ou vers la gauche (-x).
+      const door = new Hinged({
+        pivot,
+        target,
+        axis: 'y',
+        closedAngle: 0,
+        openAngle: -Math.PI / 2,
+        startOpen: true,
+        name: 'la porte',
+        footprints: alongX
+          ? {
+              closed: { minX: d0, maxX: d1, minZ: fixed - pt / 2 - m, maxZ: fixed + pt / 2 + m },
+              open: { minX: d0 - m, maxX: d0 + 0.1 + m, minZ: fixed, maxZ: fixed + leaf + m },
+            }
+          : {
+              closed: { minX: fixed - pt / 2 - m, maxX: fixed + pt / 2 + m, minZ: d0, maxZ: d1 },
+              open: { minX: fixed - leaf - m, maxX: fixed, minZ: d0 - m, maxZ: d0 + 0.1 + m },
+            },
+      });
+      innerDoors.push({ name: `porte-piece-${wi}-${di}`, door });
+    });
+    piece(cursor, end, 0, WALL_HEIGHT);
+  });
+
   // Les meubles, posés d'après la description de la pièce.
-  const interactables: Interactable[] = [frontDoor];
+  const interactables: Interactable[] = [frontDoor, ...innerDoors.map((d) => d.door)];
   const items = new Map<string, THREE.Object3D>();
   for (const placed of layout.items) {
     const entry: CatalogueEntry = CATALOGUE[placed.type];
@@ -200,6 +295,13 @@ export function createRoom(layout: RoomLayout): Room {
     interactables,
     frontDoor,
     items,
+    partitions,
+    innerDoors,
+    setOverview(overview: boolean) {
+      cutaway.visible = !overview;
+      // Cloisons abaissées, comme dans une maison de poupée vue d'en haut.
+      partitions.scale.y = overview ? 0.4 : 1;
+    },
   };
 }
 

@@ -67,7 +67,7 @@ export class World {
     // La porte bloque le passage différemment selon qu'elle est ouverte ou fermée.
     this.nav.setDynamicObstacle('porte', this.room.frontDoor.footprint);
     this.room.frontDoor.onFootprintChange = (footprint) => this.nav.setDynamicObstacle('porte', footprint);
-    for (const { name, door } of this.building.doors) {
+    for (const { name, door } of [...this.building.doors, ...this.room.innerDoors]) {
       this.nav.setDynamicObstacle(name, door.footprint);
       door.onFootprintChange = (footprint) => this.nav.setDynamicObstacle(name, footprint);
     }

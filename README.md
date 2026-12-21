@@ -88,6 +88,14 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/ui/castPanel.ts` | Le panneau d'édition des personnages |
 | `src/navigation/navGrid.ts` | La grille de déplacement et la recherche de chemin (A*) |
 
+## Les pièces de la maison
+
+À l'arrière : la chambre des enfants (deux lits, armoire, coffre à jouets), la salle de bain
+(baignoire, toilettes, lavabo, machine à laver) et la chambre des parents. À l'avant : le salon
+et la cuisine avec le coin repas. Chaque pièce a sa porte (E pour l'ouvrir ou la fermer). On peut
+aussi ouvrir le frigo, allumer la cuisinière et la machine à laver, s'asseoir sur les toilettes.
+En vue d'ensemble, les cloisons s'abaissent pour qu'on voie dans les pièces.
+
 ## Aménager la pièce
 
 Le panneau « Aménager » (touche M) permet de :

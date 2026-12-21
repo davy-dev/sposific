@@ -58,6 +58,7 @@ const cast = new Cast(scene, world.nav);
 const hero = (): Character => cast.selected;
 
 const rig = new CameraRig(camera, renderer.domElement, hero(), world.room.width, world.room.depth);
+world.room.setOverview(rig.mode === 'overview');
 const panel = new CastPanel(cast, document.querySelector<HTMLButtonElement>('#cast-toggle')!);
 
 // Le ciel et la météo (nuages, pluie, neige, orage, nuit).
@@ -85,7 +86,7 @@ const editor = new RoomEditor(initialLayout, {
     rig.setRoomSize(layout.width, layout.depth);
     sky.setHouseSize(layout.width, layout.depth);
     syncWorldExtras();
-    world.room.cutaway.visible = rig.mode !== 'overview';
+    world.room.setOverview(rig.mode === 'overview');
     saveLayout(layout);
   },
 }, editorButton);
@@ -127,7 +128,7 @@ buttons.get(rig.mode)!.classList.add('active');
 
 function setView(mode: ViewMode): void {
   rig.setMode(mode);
-  world.room.cutaway.visible = mode !== 'overview';
+  world.room.setOverview(mode === 'overview');
   for (const [m, b] of buttons) b.classList.toggle('active', m === mode);
   updateLabels();
   // En 1re personne, le repère au sol gêne plus qu'il n'aide.
