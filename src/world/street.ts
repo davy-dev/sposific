@@ -52,6 +52,7 @@ export function createStreet(
   gateX: number,
   characters: () => Character[],
   canStand: (p: Point) => boolean,
+  driveMaxX: number,
 ): Street {
   const group = new THREE.Group();
   const obstacles: Footprint[] = [];
@@ -93,6 +94,12 @@ export function createStreet(
   ground.castShadow = false;
   group.add(noRaycast(ground));
 
+  // Et de l'herbe côté jardin, au-delà du terrain (vers le centre commercial).
+  const north = mesh(new THREE.BoxGeometry(length, 0.2, 60), 0x6aa84f);
+  north.position.set(0, -0.16, startZ + 30);
+  north.castShadow = false;
+  group.add(noRaycast(north));
+
   // Lampadaires sur le trottoir côté jardin.
   for (let x = -gardenHalfW + 3; x < gardenHalfW; x += 9) {
     if (Math.abs(x - gateX) < 2) continue;
@@ -126,7 +133,7 @@ export function createStreet(
     return true;
   };
   // On conduit sur la chaussée, sans sortir du terrain où marchent les personnages.
-  const playerArea: DriveArea = { minX: -gardenHalfW + 2.2, maxX: gardenHalfW - 2.2, minZ: roadFar + 0.9, maxZ: roadNear - 0.9 };
+  const playerArea: DriveArea = { minX: -gardenHalfW + 2.2, maxX: driveMaxX, minZ: roadFar + 0.9, maxZ: roadNear - 0.9 };
   const trafficArea: DriveArea = { minX: -length / 2, maxX: length / 2, minZ: roadFar, maxZ: roadNear };
 
   const parked: Car[] = [];

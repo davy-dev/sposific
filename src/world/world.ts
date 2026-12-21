@@ -8,6 +8,7 @@ import { mergeStatic } from './merge';
 import { BUILDING_DEPTH, createBuilding, type Building } from './building';
 import type { Car } from './car';
 import { createStreet, STREET_DEPTH, type Street } from './street';
+import { createMall, MALL_DEPTH, MALL_WIDTH, type Mall, type ShopHandlers } from './mall';
 import type { Character } from '../characters/character';
 
 /**
@@ -19,15 +20,18 @@ export class World {
   garden!: Garden;
   street!: Street;
   building!: Building;
+  mall!: Mall;
   nav!: NavGrid;
   /** Tout ce qu'on peut utiliser avec E : porte, coffre, télé, balançoire. */
   interactables: Interactable[] = [];
   private readonly scene: THREE.Scene;
   private readonly characters: () => Character[];
+  private readonly shop: ShopHandlers;
 
-  constructor(scene: THREE.Scene, layout: RoomLayout, characters: () => Character[]) {
+  constructor(scene: THREE.Scene, layout: RoomLayout, characters: () => Character[], shop: ShopHandlers) {
     this.scene = scene;
     this.characters = characters;
+    this.shop = shop;
     this.build(layout);
   }
 
@@ -49,19 +53,27 @@ export class World {
     const halfW = this.garden.width / 2;
     const halfD = this.garden.depth / 2;
     // Derrière le jardin : la rue, puis l'immeuble de l'autre côté.
-    this.street = createStreet(halfW, -halfD, this.garden.backGateX, this.characters, (p) => this.nav.isWalkable(p));
-    const buildingZ = -halfD - STREET_DEPTH - BUILDING_DEPTH / 2;
+    const farSide = -halfD - STREET_DEPTH; // le trottoir d'en face
+    const buildingZ = farSide - BUILDING_DEPTH / 2;
     this.building = createBuilding(0, buildingZ);
+    // Le centre commercial, à droite de l'immeuble.
+    const mallX = halfW + 3 + MALL_WIDTH / 2;
+    this.mall = createMall(mallX, farSide - MALL_DEPTH / 2, this.shop);
+    const maxX = mallX + MALL_WIDTH / 2 + 2;
+    this.street = createStreet(halfW, -halfD, this.garden.backGateX, this.characters, (p) => this.nav.isWalkable(p), maxX - 4);
     this.scene.add(...this.groups);
-    // La grille de déplacement couvre tout : maison, jardin, rue et immeuble.
-    const minZ = buildingZ - BUILDING_DEPTH / 2 - 2;
+    // La grille de déplacement couvre tout : maison, jardin, rue, immeuble et centre commercial.
+    const minX = -halfW;
+    const minZ = farSide - Math.max(BUILDING_DEPTH, MALL_DEPTH) - 2;
+    // À droite du jardin (au-delà de la clôture), on ne va pas : ce n'est que de l'herbe.
+    const beyondGarden = { minX: halfW - this.garden.edgeMargin, maxX, minZ: -halfD + this.garden.edgeMargin, maxZ: halfD };
     this.nav = new NavGrid(
-      this.garden.width,
+      maxX - minX,
       halfD - minZ,
-      [...this.room.obstacles, ...this.garden.obstacles, ...this.street.obstacles, ...this.building.obstacles],
+      [...this.room.obstacles, ...this.garden.obstacles, ...this.street.obstacles, ...this.building.obstacles, ...this.mall.obstacles, beyondGarden],
       0.25,
       this.garden.edgeMargin,
-      0,
+      (minX + maxX) / 2,
       (halfD + minZ) / 2,
     );
     // La porte bloque le passage différemment selon qu'elle est ouverte ou fermée.
@@ -81,6 +93,7 @@ export class World {
       ...this.room.interactables,
       ...this.garden.interactables,
       ...this.building.interactables,
+      ...this.mall.interactables,
       ...this.street.parked,
     ];
     // Le décor immobile est regroupé pour être dessiné bien plus vite ;
@@ -95,7 +108,7 @@ export class World {
 
   /** Tous les groupes 3D du monde (pour les clics et la visée). */
   get groups(): THREE.Group[] {
-    return [this.room.group, this.garden.group, this.street.group, this.building.group];
+    return [this.room.group, this.garden.group, this.street.group, this.building.group, this.mall.group];
   }
 
   /** La voiture que conduit ce personnage, s'il conduit. */

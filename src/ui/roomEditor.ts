@@ -225,6 +225,11 @@ export class RoomEditor {
     this.select(null);
   }
 
+  /** Ajoute un meuble à cet endroit (un achat livré à la maison). */
+  addItem(type: FurnitureType, x: number, z: number, rotation = 0): void {
+    this.change({ ...this.layout, items: [...this.layout.items, { id: newItemId(), type, x, z, rotation }] });
+  }
+
   /** Les touches du mode aménager. Renvoie vrai si la touche a servi. */
   handleKey(e: KeyboardEvent): boolean {
     if (!this.isOpen) return false;

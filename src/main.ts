@@ -11,6 +11,8 @@ import type { Interactable } from './world/interactable';
 import { RoomEditor } from './ui/roomEditor';
 import { loadLayout, saveLayout, type RoomLayout } from './world/layout';
 import { World } from './world/world';
+import { Wallet } from './game/wallet';
+import type { Product } from './world/mall';
 
 const container = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -51,7 +53,7 @@ scene.add(sun);
 
 // --- Monde ---------------------------------------------------------------
 const initialLayout = loadLayout();
-const world = new World(scene, initialLayout, () => cast.characters);
+const world = new World(scene, initialLayout, () => cast.characters, { buy: buyProduct, withdraw: withdrawCash });
 
 const cast = new Cast(scene, world.nav);
 /** Le personnage qu'on contrôle en ce moment. */
@@ -64,10 +66,13 @@ const panel = new CastPanel(cast, document.querySelector<HTMLButtonElement>('#ca
 // Le ciel et la météo (nuages, pluie, neige, orage, nuit).
 const sky = new Sky(scene, sun, hemi);
 sky.setHouseSize(world.room.width, world.room.depth);
-rig.setOccluders(() => [world.room.group, world.building.group]);
+rig.setOccluders(() => [world.room.group, world.building.group, world.mall.group]);
 function syncWorldExtras(): void {
-  rig.setInteriors([{ ...world.building.interior, ceiling: 2.85 }]);
-  sky.setShelters([world.building.interior]);
+  rig.setInteriors([
+    { ...world.building.interior, ceiling: 2.85 },
+    { ...world.mall.interior, ceiling: 4.8 },
+  ]);
+  sky.setShelters([world.building.interior, world.mall.interior]);
 }
 syncWorldExtras();
 new WeatherPanel(sky, document.querySelector<HTMLButtonElement>('#weather-toggle')!);
@@ -90,6 +95,78 @@ const editor = new RoomEditor(initialLayout, {
     saveLayout(layout);
   },
 }, editorButton);
+// --- Porte-monnaie et magasins ---------------------------------------------------
+const wallet = new Wallet();
+const walletButton = document.querySelector<HTMLButtonElement>('#wallet')!;
+const toast = document.querySelector<HTMLDivElement>('#toast')!;
+let toastTimer = 0;
+function showToast(text: string): void {
+  toast.textContent = text;
+  toast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 3500);
+}
+function refreshWallet(): void {
+  const name = hero().appearance.name;
+  walletButton.textContent = `👛 ${name} : ${wallet.money(name)} €`;
+}
+wallet.onChange = refreshWallet;
+walletButton.addEventListener('click', () => {
+  const name = hero().appearance.name;
+  const bag = wallet.bag(name);
+  showToast(bag.length === 0 ? `Le sac de ${name} est vide.` : `Le sac de ${name} : ${bag.slice(-8).join(', ')}`);
+});
+
+function buyProduct(product: Product, actor: Character): void {
+  const name = actor.appearance.name;
+  const money = wallet.money(name);
+  if (money < product.price) {
+    showToast(`Il manque ${product.price - money} € pour ${product.name}. Va au distributeur du hall d'entrée !`);
+    return;
+  }
+  const effect = product.effect;
+  if (effect.kind === 'furniture') {
+    const spot = freeSpotInHouse();
+    if (!spot) {
+      showToast("Plus de place dans la maison pour l'instant !");
+      return;
+    }
+    wallet.pay(name, product.price, product.name);
+    editor.addItem(effect.type, spot.x, spot.z);
+    showToast(`${name} a acheté ${product.name} chez ${product.shop} (−${product.price} €). Livré à la maison !`);
+    return;
+  }
+  wallet.pay(name, product.price, product.name);
+  const a = actor.appearance;
+  if (effect.kind === 'shirt') cast.setAppearance(actor, { ...a, shirt: effect.color });
+  if (effect.kind === 'pants') cast.setAppearance(actor, { ...a, pants: effect.color });
+  if (effect.kind === 'shoes') cast.setAppearance(actor, { ...a, shoes: effect.color });
+  if (effect.kind === 'accessory') cast.setAppearance(actor, { ...a, accessory: effect.accessory, accessoryColor: effect.color });
+  const worn = effect.kind === 'bag' ? '' : ' C\u2019est déjà mis !';
+  showToast(`${name} a acheté ${product.name} chez ${product.shop} (−${product.price} €).${worn}`);
+}
+
+function withdrawCash(actor: Character): void {
+  const name = actor.appearance.name;
+  const amount = wallet.withdraw(name);
+  showToast(amount > 0 ? `${name} retire ${amount} € (pour de faux). ${name} a maintenant ${wallet.money(name)} €.` : 'Le porte-monnaie est plein !');
+}
+
+/** Une place libre dans la maison pour un meuble livré, de préférence près de l'entrée. */
+function freeSpotInHouse(): { x: number; z: number } | null {
+  const halfW = world.room.width / 2 - 1;
+  const halfD = world.room.depth / 2 - 1;
+  const spots: { x: number; z: number }[] = [];
+  for (let x = -halfW; x <= halfW; x += 0.5) for (let z = -halfD; z <= halfD; z += 0.5) spots.push({ x, z });
+  spots.sort((p, q) => Math.hypot(p.x - 1.2, p.z - halfD) - Math.hypot(q.x - 1.2, q.z - halfD));
+  const roomy = (p: { x: number; z: number }) => {
+    for (let dx = -1; dx <= 1; dx += 0.5) for (let dz = -1; dz <= 1; dz += 0.5) if (!world.nav.isWalkable({ x: p.x + dx, z: p.z + dz })) return false;
+    return true;
+  };
+  // On laisse libre le passage juste devant la porte d'entrée.
+  return spots.find((p) => roomy(p) && Math.hypot(p.x - world.room.doorway.x, p.z - halfD) > 2) ?? null;
+}
+
 // Un seul panneau ouvert à la fois sur la gauche.
 editorButton.addEventListener('click', () => panel.toggle(false));
 document.querySelector('#cast-toggle')!.addEventListener('click', () => editor.toggle(false));
@@ -102,7 +179,9 @@ cast.onChange = () => {
     onSelectionChange();
   }
   updateLabels(); // un personnage a pu être ajouté
+  refreshWallet(); // le nom a pu changer
 };
+refreshWallet();
 
 // Anneau au sol sous le personnage contrôlé.
 const selectionRing = new THREE.Mesh(
@@ -141,6 +220,7 @@ function updateLabels(): void {
 }
 
 function onSelectionChange(): void {
+  refreshWallet();
   rig.follow(hero());
   marker.visible = false;
   updateLabels();
@@ -400,9 +480,19 @@ renderer.setAnimationLoop((time) => {
   // Dans l'immeuble, en vue d'ensemble, on enlève les étages pour voir dedans.
   const inBuilding = contains(world.building.interior, heroPos);
   world.building.setOpenView(inBuilding && rig.mode === 'overview');
-  // La vue d'ensemble suit le personnage quand il passe de la maison à la rue.
+  const inMall = contains(world.mall.interior, heroPos);
+  world.mall.setOpenView(inMall && rig.mode === 'overview');
+  // La vue d'ensemble suit le personnage : la maison, la rue, ou le centre commercial.
   const onStreetSide = heroPos.z < -world.garden.depth / 2 + 1;
-  rig.centerOverview(onStreetSide ? new THREE.Vector3(0, 0.5, world.street.centerZ - 3) : new THREE.Vector3(0, 0.5, 0.5));
+  const mallZone = world.mall.interior;
+  const nearMall = onStreetSide && heroPos.x > mallZone.minX - 4;
+  rig.centerOverview(
+    nearMall
+      ? new THREE.Vector3((mallZone.minX + mallZone.maxX) / 2, 0.5, (mallZone.minZ + mallZone.maxZ) / 2 + 4)
+      : onStreetSide
+        ? new THREE.Vector3(0, 0.5, world.street.centerZ - 3)
+        : new THREE.Vector3(0, 0.5, 0.5),
+  );
   selectionRing.position.x = heroPos.x;
   selectionRing.position.z = heroPos.z;
   selectionRing.visible = rig.mode !== 'first-person' && !hero().isSeated;

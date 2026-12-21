@@ -502,3 +502,27 @@ body {
 .room-panel .actions .danger {
   flex: 1;
 }
+
+#wallet {
+  background: #2f8f4e !important;
+}
+
+#toast[hidden] {
+  display: none;
+}
+
+#toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90vw, 520px);
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(20, 22, 32, 0.88);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}

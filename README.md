@@ -80,6 +80,9 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/world/street.ts` | La rue : chaussée, trottoirs, lampadaires, voitures garées et circulation |
 | `src/world/car.ts` | Une voiture : modèle, conduite au clavier, conduite automatique |
 | `src/world/building.ts` | L'immeuble et l'appartement du rez-de-chaussée |
+| `src/world/mall.ts` | Le centre commercial, ses magasins et leurs articles |
+| `src/game/wallet.ts` | Les porte-monnaie des personnages et leurs sacs |
+| `src/world/merge.ts` | Regroupe le décor immobile pour qu'il soit dessiné plus vite |
 | `src/world/world.ts` | La maison et le jardin, reconstruits quand la pièce change |
 | `src/world/interactable.ts` | Les objets qu'on utilise avec E (charnières, interrupteurs) |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
@@ -95,6 +98,17 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 et la cuisine avec le coin repas. Chaque pièce a sa porte (E pour l'ouvrir ou la fermer). On peut
 aussi ouvrir le frigo, allumer la cuisinière et la machine à laver, s'asseoir sur les toilettes.
 En vue d'ensemble, les cloisons s'abaissent pour qu'on voie dans les pièces.
+
+## Le centre commercial et le porte-monnaie
+
+À droite de l'immeuble, de l'autre côté de la rue : un grand centre commercial Carrefour avec neuf
+magasins (Carrefour, IKEA, Action, Normal, Lefties, Nike, Adidas, Zara et H&M, avec des rayons homme,
+femme et enfant). Les enseignes portent juste le nom écrit, sans les vrais logos.
+
+Chaque personnage a son porte-monnaie (bouton vert en haut à gauche ; un clic montre son sac),
+avec 100 € pour de faux au départ. On vise un article et E l'achète : un vêtement, des chaussures ou
+une casquette sont portés tout de suite, un meuble IKEA ou Action est livré dans la maison, le reste va
+dans le sac. Le distributeur du hall d'entrée donne 50 € de plus.
 
 ## Aménager la pièce
 
