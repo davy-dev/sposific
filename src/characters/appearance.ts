@@ -15,13 +15,28 @@ export interface Appearance {
   accessoryColor: number;
 }
 
-export const HAIR_STYLES = ['court', 'long', 'queue', 'herisse', 'chauve'] as const;
+export const HAIR_STYLES = [
+  'court', 'long', 'lisses', 'carre', 'queue', 'chignon', 'couettes', 'tresses', 'tresses-longues',
+  'nattes-collees', 'afro', 'macarons', 'boucles', 'dreadlocks', 'herisse', 'iroquoise', 'chauve',
+] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export const HAIR_STYLE_LABELS: Record<HairStyle, string> = {
   court: 'Court',
   long: 'Long',
+  lisses: 'Longs et lisses',
+  carre: 'Carré à frange',
   queue: 'Queue de cheval',
+  chignon: 'Chignon',
+  couettes: 'Couettes',
+  tresses: 'Deux tresses',
+  'tresses-longues': 'Tresses longues',
+  'nattes-collees': 'Nattes collées',
+  afro: 'Afro',
+  macarons: 'Macarons afro',
+  boucles: 'Bouclés',
+  dreadlocks: 'Dreadlocks',
   herisse: 'Hérissé',
+  iroquoise: 'Iroquoise',
   chauve: 'Chauve',
 };
 

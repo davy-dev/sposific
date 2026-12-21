@@ -47,7 +47,7 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 La famille de départ : Camron (le grand frère), Keyliah (la petite sœur), Rudy (le papa) et Leila (la maman).
 
 Le panneau « Personnages » liste la troupe (jusqu'à 12) et permet, pour le personnage contrôlé,
-de changer son nom, sa taille, sa carrure, sa peau, sa coiffure, ses couleurs de vêtements et
+de changer son nom, sa taille, sa carrure, sa peau, sa coiffure (17 au choix : afro, tresses, nattes collées, dreadlocks, lisses, chignon…), ses couleurs de vêtements et
 son accessoire, ou de tout tirer au hasard. La troupe et les positions sont gardées dans le
 navigateur (localStorage) : on les retrouve en rouvrant la page.
 

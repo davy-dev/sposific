@@ -41,6 +41,9 @@ const LOOKS: Record<Weather, Look> = {
 /** La nuit assombrit tout et donne une lumière de lune bleutée. */
 const NIGHT_SKY = 0x101a2e;
 const MAX_CLOUDS = 34;
+const HORIZON_CLOUDS = 22; // nuages bas tout autour, qu'on voit à l'horizon
+const SHADOW_BLOBS = 10; // ombres de nuages qui glissent sur le jardin (visibles en vue d'ensemble)
+const SHADOW_AREA = 26;
 const RAIN_DROPS = 1800;
 const SNOW_FLAKES = 1400;
 const AREA = 22; // demi-largeur de la zone où tombent pluie et neige
@@ -74,6 +77,12 @@ export class Sky {
   private readonly cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true, roughness: 1, fog: false });
   private readonly clouds: THREE.Group[] = [];
   private readonly cloudSpeed: number[] = [];
+  private readonly horizon: THREE.Group[] = [];
+  private readonly horizonAngle: number[] = [];
+  private readonly horizonRadius: number[] = [];
+  private readonly shadows: THREE.Mesh[] = [];
+  private readonly shadowMaterials: THREE.MeshBasicMaterial[] = [];
+  private shadowStrength = 0.16;
   private readonly rain: THREE.LineSegments;
   private readonly rainPositions: Float32Array;
   private readonly snow: THREE.Points;
@@ -104,6 +113,35 @@ export class Sky {
       scene.add(c);
       this.clouds.push(c);
       this.cloudSpeed.push(0.6 + Math.random() * 0.8);
+    }
+
+    // Nuages bas, loin derrière le jardin : on les voit à l'horizon.
+    for (let i = 0; i < HORIZON_CLOUDS; i++) {
+      const c = cloud(this.cloudMaterial);
+      // Ordre mélangé : même avec peu de nuages, ils sont répartis tout autour.
+      const angle = (((i * 9) % HORIZON_CLOUDS) / HORIZON_CLOUDS) * Math.PI * 2 + Math.random() * 0.2;
+      const radius = 58 + Math.random() * 14;
+      c.position.set(Math.cos(angle) * radius, 7 + Math.random() * 6, Math.sin(angle) * radius);
+      c.scale.setScalar(2.6 + Math.random() * 2);
+      c.rotation.y = -angle + Math.PI / 2;
+      scene.add(c);
+      this.horizon.push(c);
+      this.horizonAngle.push(angle);
+      this.horizonRadius.push(radius);
+    }
+
+    // Ombres de nuages : des taches douces qui glissent sur l'herbe.
+    for (let i = 0; i < SHADOW_BLOBS; i++) {
+      const m = new THREE.MeshBasicMaterial({ color: 0x0b1a2a, transparent: true, opacity: 0, depthWrite: false, fog: false });
+      const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 14), m);
+      blob.rotation.x = -Math.PI / 2;
+      blob.scale.set(3 + Math.random() * 3, 2 + Math.random() * 2, 1);
+      blob.position.set((Math.random() * 2 - 1) * SHADOW_AREA, 0.06, (Math.random() * 2 - 1) * SHADOW_AREA);
+      blob.renderOrder = 1;
+      blob.raycast = () => {}; // ne gêne pas les clics
+      scene.add(blob);
+      this.shadows.push(blob);
+      this.shadowMaterials.push(m);
     }
 
     // Pluie : de petits traits qui tombent vite.
@@ -208,6 +246,39 @@ export class Sky {
       c.visible = i < this.visibleClouds;
       c.position.x += this.cloudSpeed[i] * wind * dt;
       if (c.position.x > 85) c.position.x = -85;
+    });
+    const horizonGoal = Math.round((look.cloudCount / MAX_CLOUDS) * HORIZON_CLOUDS);
+    this.horizon.forEach((c, i) => {
+      c.visible = i < horizonGoal;
+      this.horizonAngle[i] += wind * 0.0025 * dt;
+      const a = this.horizonAngle[i];
+      c.position.x = Math.cos(a) * this.horizonRadius[i];
+      c.position.z = Math.sin(a) * this.horizonRadius[i];
+      c.rotation.y = -a + Math.PI / 2;
+    });
+
+    // Ombres de nuages : nettes au soleil entre deux nuages, presque rien sous un ciel tout gris ou la nuit.
+    const shadowGoal = !this.isDay ? 0
+      : this.weather === 'nuageux' ? 0.2
+      : this.weather === 'soleil' ? 0.15
+      : this.weather === 'brouillard' ? 0
+      : 0.07;
+    this.shadowStrength = THREE.MathUtils.lerp(this.shadowStrength, shadowGoal, k);
+    const blobCount = Math.min(SHADOW_BLOBS, Math.max(2, Math.round(look.cloudCount / 3)));
+    const { halfW, halfD } = this.house;
+    this.shadows.forEach((blob, i) => {
+      blob.position.x += (0.6 + (i % 3) * 0.25) * wind * dt;
+      if (blob.position.x > SHADOW_AREA + 6) {
+        blob.position.x = -SHADOW_AREA - 6;
+        blob.position.z = (Math.random() * 2 - 1) * SHADOW_AREA;
+      }
+      // Pas d'ombre de nuage à l'intérieur de la maison : elle s'efface en y entrant.
+      const dx = Math.max(0, Math.abs(blob.position.x) - halfW);
+      const dz = Math.max(0, Math.abs(blob.position.z) - halfD);
+      const outside = Math.min(1, Math.hypot(dx, dz) / 3);
+      const edge = 1 - Math.min(1, Math.max(0, Math.abs(blob.position.x) - SHADOW_AREA) / 6);
+      this.shadowMaterials[i].opacity = i < blobCount ? this.shadowStrength * outside * edge : 0;
+      blob.visible = this.shadowMaterials[i].opacity > 0.005;
     });
 
     // Pluie

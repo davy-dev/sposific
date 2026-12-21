@@ -35,35 +35,203 @@ function limb(width: number, length: number, color: number, endColor?: number): 
   return pivot;
 }
 
-/** Les cheveux, construits autour du centre de la tête. */
-function buildHair(a: Appearance): THREE.Object3D[] {
-  if (a.hairStyle === 'chauve') return [];
+/** Une tresse : une file de petites boules qui descend, de plus en plus fines. */
+function braid(color: number, x: number, y: number, z: number, length: number, size = 0.05, tilt = 0): THREE.Object3D[] {
   const parts: THREE.Object3D[] = [];
-  const cap = part(new THREE.IcosahedronGeometry(0.18, 1), a.hair);
-  cap.position.set(0, 0.07, -0.03);
-  cap.scale.set(1.02, 0.75, 1.02);
-  parts.push(cap);
+  const steps = Math.max(3, Math.round(length / (size * 1.3)));
+  for (let i = 0; i < steps; i++) {
+    const r = size * (1 - (i / steps) * 0.35);
+    const bead = part(new THREE.IcosahedronGeometry(r, 0), color);
+    bead.position.set(x + Math.sin(tilt) * i * size * 1.3, y - i * size * 1.3, z);
+    bead.scale.y = 1.25;
+    parts.push(bead);
+  }
+  return parts;
+}
 
-  if (a.hairStyle === 'long') {
-    const back = part(new THREE.BoxGeometry(0.34, 0.42, 0.12), a.hair);
-    back.position.set(0, -0.1, -0.12);
-    parts.push(back);
-  } else if (a.hairStyle === 'queue') {
-    const tie = part(new THREE.IcosahedronGeometry(0.07, 0), a.hair);
-    tie.position.set(0, 0.06, -0.21);
-    const tail = part(new THREE.ConeGeometry(0.07, 0.26, 5), a.hair);
-    tail.position.set(0, -0.08, -0.25);
-    tail.rotation.x = Math.PI + 0.35;
-    parts.push(tie, tail);
-  } else if (a.hairStyle === 'herisse') {
-    const spikes: [number, number, number][] = [
-      [0, 0.17, 0.02], [0.08, 0.15, -0.02], [-0.08, 0.15, -0.02], [0.04, 0.14, -0.1], [-0.04, 0.14, -0.1], [0, 0.12, 0.1],
-    ];
-    for (const [x, y, z] of spikes) {
-      const spike = part(new THREE.ConeGeometry(0.045, 0.15, 4), a.hair);
-      spike.position.set(x, y, z);
-      spike.rotation.set(z * 3, 0, -x * 4);
-      parts.push(spike);
+/** Une calotte de cheveux sur le haut de la tête ; serrée, elle épouse le crâne. */
+function cap(color: number, tight = false): THREE.Mesh {
+  const c = part(new THREE.IcosahedronGeometry(tight ? 0.176 : 0.18, 1), color);
+  c.position.set(0, tight ? 0.04 : 0.07, -0.03);
+  c.scale.set(1.02, tight ? 0.9 : 0.75, 1.02);
+  return c;
+}
+
+/** Les cheveux, construits autour du centre de la tête (le visage regarde vers +z). */
+function buildHair(a: Appearance): THREE.Object3D[] {
+  const h = a.hair;
+  const parts: THREE.Object3D[] = [];
+  switch (a.hairStyle) {
+    case 'chauve':
+      return [];
+    case 'court':
+      parts.push(cap(h));
+      break;
+    case 'long': {
+      parts.push(cap(h));
+      const back = part(new THREE.BoxGeometry(0.34, 0.42, 0.12), h);
+      back.position.set(0, -0.1, -0.12);
+      parts.push(back);
+      break;
+    }
+    case 'lisses': {
+      // Longs, raides, raie au milieu : deux pans qui tombent droit sur les côtés et dans le dos.
+      parts.push(cap(h));
+      const back = part(new THREE.BoxGeometry(0.36, 0.55, 0.08), h);
+      back.position.set(0, -0.14, -0.15);
+      parts.push(back);
+      for (const side of [-1, 1]) {
+        const curtain = part(new THREE.BoxGeometry(0.05, 0.5, 0.22), h);
+        curtain.position.set(side * 0.17, -0.12, -0.02);
+        parts.push(curtain);
+      }
+      break;
+    }
+    case 'carre': {
+      // Carré au menton avec une frange droite.
+      parts.push(cap(h));
+      const bob = part(new THREE.CylinderGeometry(0.2, 0.21, 0.26, 8, 1, true, Math.PI * 0.27, Math.PI * 1.46), h);
+      (bob.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+      bob.position.set(0, -0.02, -0.01);
+      const fringe = part(new THREE.BoxGeometry(0.28, 0.07, 0.06), h);
+      fringe.position.set(0, 0.11, 0.15);
+      fringe.rotation.x = -0.25;
+      parts.push(bob, fringe);
+      break;
+    }
+    case 'queue': {
+      parts.push(cap(h));
+      const tie = part(new THREE.IcosahedronGeometry(0.07, 0), h);
+      tie.position.set(0, 0.06, -0.21);
+      const tail = part(new THREE.ConeGeometry(0.07, 0.26, 5), h);
+      tail.position.set(0, -0.08, -0.25);
+      tail.rotation.x = Math.PI + 0.35;
+      parts.push(tie, tail);
+      break;
+    }
+    case 'chignon': {
+      parts.push(cap(h, true));
+      const bun = part(new THREE.IcosahedronGeometry(0.09, 1), h);
+      bun.position.set(0, 0.2, -0.06);
+      parts.push(bun);
+      break;
+    }
+    case 'couettes': {
+      parts.push(cap(h));
+      for (const side of [-1, 1]) {
+        const tie = part(new THREE.IcosahedronGeometry(0.05, 0), h);
+        tie.position.set(side * 0.18, 0.08, -0.04);
+        const tail = part(new THREE.ConeGeometry(0.065, 0.22, 5), h);
+        tail.position.set(side * 0.25, -0.02, -0.04);
+        tail.rotation.z = side * -2.6;
+        parts.push(tie, tail);
+      }
+      break;
+    }
+    case 'tresses': {
+      // Deux tresses qui tombent derrière les oreilles.
+      parts.push(cap(h));
+      for (const side of [-1, 1]) parts.push(...braid(h, side * 0.15, 0.0, -0.08, 0.38, 0.045));
+      break;
+    }
+    case 'tresses-longues': {
+      // Beaucoup de fines tresses (box braids) tout autour, jusqu'aux épaules.
+      parts.push(cap(h, true));
+      const count = 11;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI * 0.18 + (i / (count - 1)) * Math.PI * 1.64; // de l'oreille droite à la gauche, par l'arrière
+        const x = Math.sin(angle) * 0.17;
+        const z = Math.cos(angle) * 0.17 - 0.02;
+        if (z > 0.08) continue; // dégage le visage
+        parts.push(...braid(h, x, 0.02, z, 0.42, 0.028, Math.sin(angle) * 0.15));
+      }
+      break;
+    }
+    case 'nattes-collees': {
+      // Nattes plaquées sur le crâne, de l'avant vers l'arrière.
+      parts.push(cap(h, true));
+      for (const x of [-0.11, -0.055, 0, 0.055, 0.11]) {
+        const row = part(new THREE.TorusGeometry(0.17, 0.018, 4, 12, Math.PI * 0.95), h);
+        row.rotation.y = Math.PI / 2;
+        row.position.set(x, 0.03, -0.03);
+        row.scale.set(1, 1.05 - Math.abs(x) * 1.5, 1);
+        parts.push(row);
+      }
+      break;
+    }
+    case 'afro': {
+      const ball = part(new THREE.IcosahedronGeometry(0.27, 1), h);
+      ball.position.set(0, 0.11, -0.05);
+      ball.scale.set(1, 0.92, 1);
+      parts.push(ball);
+      break;
+    }
+    case 'macarons': {
+      // Deux boules afro sur le dessus de la tête.
+      parts.push(cap(h, true));
+      for (const side of [-1, 1]) {
+        const puff = part(new THREE.IcosahedronGeometry(0.11, 1), h);
+        puff.position.set(side * 0.13, 0.17, -0.04);
+        parts.push(puff);
+      }
+      break;
+    }
+    case 'boucles': {
+      // Plein de petites boucles.
+      parts.push(cap(h));
+      const curls = 16;
+      for (let i = 0; i < curls; i++) {
+        const t = i / curls;
+        const angle = t * Math.PI * 2 * 2.3;
+        const up = 0.05 + Math.sin(t * Math.PI) * 0.12;
+        const r = 0.17 - up * 0.3;
+        const x = Math.sin(angle) * r;
+        const z = Math.cos(angle) * r - 0.03;
+        if (z > 0.1 && up < 0.12) continue;
+        const curl = part(new THREE.IcosahedronGeometry(0.055, 0), h);
+        curl.position.set(x, up, z);
+        parts.push(curl);
+      }
+      break;
+    }
+    case 'dreadlocks': {
+      parts.push(cap(h));
+      const count = 12;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.PI * 0.25 + (i / (count - 1)) * Math.PI * 1.5;
+        const x = Math.sin(angle) * 0.17;
+        const z = Math.cos(angle) * 0.17 - 0.03;
+        const lock = part(new THREE.CylinderGeometry(0.022, 0.017, 0.34, 4), h);
+        lock.position.set(x * 1.05, -0.08, z * 1.05);
+        lock.rotation.set(-z * 0.6, 0, x * 0.6);
+        parts.push(lock);
+      }
+      break;
+    }
+    case 'herisse': {
+      parts.push(cap(h));
+      const spikes: [number, number, number][] = [
+        [0, 0.17, 0.02], [0.08, 0.15, -0.02], [-0.08, 0.15, -0.02], [0.04, 0.14, -0.1], [-0.04, 0.14, -0.1], [0, 0.12, 0.1],
+      ];
+      for (const [x, y, z] of spikes) {
+        const spike = part(new THREE.ConeGeometry(0.045, 0.15, 4), h);
+        spike.position.set(x, y, z);
+        spike.rotation.set(z * 3, 0, -x * 4);
+        parts.push(spike);
+      }
+      break;
+    }
+    case 'iroquoise': {
+      // Une crête du front à la nuque, côtés rasés.
+      for (let i = 0; i < 6; i++) {
+        const angle = -0.3 + i * 0.42; // de l'avant (0) vers l'arrière
+        const fin = part(new THREE.ConeGeometry(0.05, 0.2, 4), h);
+        fin.position.set(0, Math.cos(angle) * 0.21, Math.sin(-angle) * 0.21 + 0.02);
+        fin.rotation.x = -angle;
+        fin.scale.set(0.7, 1, 1.4);
+        parts.push(fin);
+      }
+      break;
     }
   }
   return parts;
