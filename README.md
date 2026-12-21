@@ -23,12 +23,21 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 - Molette : zoomer (vue d'ensemble et 3e personne)
 - Clic droit + glisser : décaler la vue (vue d'ensemble)
 - V, ou les boutons en haut à droite : changer de vue
+- Clic sur un personnage : en prendre le contrôle (les autres se promènent seuls)
+- P, ou le bouton « Personnages » : ouvrir l'éditeur de personnages
 
 ## Les vues
 
 - **Vue d'ensemble** : la pièce vue de haut, comme une maison de poupée (murs de devant et plafond retirés).
 - **3e personne** : la caméra suit le personnage, juste derrière lui.
 - **1re personne** : on voit par les yeux du personnage.
+
+## Les personnages
+
+Le panneau « Personnages » liste la troupe (jusqu'à 12) et permet, pour le personnage contrôlé,
+de changer son nom, sa taille, sa carrure, sa peau, sa coiffure, ses couleurs de vêtements et
+son accessoire, ou de tout tirer au hasard. La troupe et les positions sont gardées dans le
+navigateur (localStorage) : on les retrouve en rouvrant la page.
 
 ## Organisation du code
 
@@ -37,14 +46,17 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 | `src/main.ts` | Rendu, lumières, clic et clavier pour se déplacer, boutons de vue, boucle principale |
 | `src/camera/cameraRig.ts` | Les trois vues de caméra et le passage de l'une à l'autre |
 | `src/world/room.ts` | Le salon low-poly et ses meubles (et leur emprise au sol) |
-| `src/characters/character.ts` | Le personnage, son apparence et son animation de marche |
+| `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
+| `src/characters/character.ts` | Le modèle 3D d'un personnage, son nom affiché et son animation de marche |
+| `src/characters/cast.ts` | La troupe : ajout, suppression, sélection, promenades, sauvegarde |
+| `src/ui/castPanel.ts` | Le panneau d'édition des personnages |
 | `src/navigation/navGrid.ts` | La grille de déplacement et la recherche de chemin (A*) |
 
 ## Feuille de route
 
 1. **Fondations** : une pièce, une caméra, un personnage qui se déplace ✅
    - Vues à la 1re et 3e personne, déplacement au clavier ✅
-2. **Personnages customisables** : éditeur d'avatar, plusieurs personnages autonomes
+2. **Personnages customisables** : éditeur d'avatar, plusieurs personnages autonomes ✅
 3. **Pièce à partir de photos** : couleurs et meubles détectés par une IA de vision
 4. **Objet à partir d'une photo** : génération 3D par IA, simplifiée en low-poly
 

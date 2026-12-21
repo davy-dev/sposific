@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EYE_HEIGHT, HEAD_LAYER, type Character } from '../characters/character';
+import { HEAD_LAYER, type Character } from '../characters/character';
 
 export type ViewMode = 'overview' | 'third-person' | 'first-person';
 
@@ -36,7 +36,7 @@ export class CameraRig {
   private dragging: { x: number; y: number } | null = null;
   private readonly roomLimits: { halfW: number; halfD: number };
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly hero: Character;
+  private hero: Character;
 
   constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, hero: Character, roomWidth: number, roomDepth: number) {
     this.camera = camera;
@@ -98,6 +98,16 @@ export class CameraRig {
     this.update(1); // place la caméra tout de suite, sans glissement
   }
 
+  /** Change le personnage suivi par la caméra (en 1re et 3e personne). */
+  follow(hero: Character): void {
+    if (hero === this.hero) return;
+    this.hero = hero;
+    if (this.mode !== 'overview') {
+      this.yaw = hero.facing + Math.PI;
+      this.smoothedTarget.copy(hero.root.position);
+    }
+  }
+
   /**
    * Convertit une direction du clavier (avant/droite) en direction au sol,
    * par rapport à l'endroit où regarde la caméra.
@@ -124,7 +134,7 @@ export class CameraRig {
 
     if (this.mode === 'first-person') {
       // Pas de lissage ici : la caméra doit rester exactement dans la tête.
-      this.camera.position.set(heroPos.x, EYE_HEIGHT, heroPos.z);
+      this.camera.position.set(heroPos.x, this.hero.eyeHeight, heroPos.z);
       // yaw pointe derrière le personnage en 3e personne : on regarde à l'opposé.
       const lookYaw = this.yaw + Math.PI;
       const look = new THREE.Vector3(
@@ -137,7 +147,7 @@ export class CameraRig {
     }
 
     // 3e personne : la caméra est sur une sphère autour du personnage.
-    const focus = this.smoothedTarget.clone().setY(1.2);
+    const focus = this.smoothedTarget.clone().setY(1.2 * this.hero.appearance.height);
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch),
       Math.sin(this.pitch),

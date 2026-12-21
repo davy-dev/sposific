@@ -39,6 +39,19 @@ export class NavGrid {
     }
   }
 
+  /** Un point libre tiré au hasard, éventuellement à moins de `maxDistance` d'un point. */
+  randomWalkablePoint(near?: Point, maxDistance = Infinity): Point | null {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const c = Math.floor(Math.random() * this.cols);
+      const r = Math.floor(Math.random() * this.rows);
+      if (this.blocked[r * this.cols + c]) continue;
+      const p = this.cellCenter(c, r);
+      if (near && Math.hypot(p.x - near.x, p.z - near.z) > maxDistance) continue;
+      return p;
+    }
+    return null;
+  }
+
   isWalkable(p: Point): boolean {
     const cell = this.toCell(p);
     return cell !== null && !this.blocked[cell.r * this.cols + cell.c];
