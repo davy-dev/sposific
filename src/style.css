@@ -418,3 +418,87 @@ body {
   color: #9d9ab0;
   line-height: 1.4;
 }
+
+/* --- Mode « Aménager » --- */
+.room-panel .catalogue button {
+  font-size: 12px;
+}
+
+.editor-hint {
+  margin: 0 0 12px;
+  color: #9d9ab0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.selected-item {
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(242, 211, 79, 0.12);
+  outline: 1px solid rgba(242, 211, 79, 0.5);
+}
+
+.selected-item h3 {
+  color: #f2d34f;
+}
+
+.size-inputs .slider {
+  margin-bottom: 6px;
+}
+
+.size-inputs .slider span {
+  width: 72px;
+}
+
+#room-photos {
+  display: none;
+}
+
+.photo-button {
+  display: block;
+  padding: 9px;
+  border-radius: 8px;
+  background: #e0574f;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+
+.photo-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.photo-card {
+  position: relative;
+  width: 86px;
+}
+
+.photo-card img {
+  width: 86px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+
+.photo-dots {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.photo-dots .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  outline: 1.5px solid #fff;
+}
+
+.room-panel .actions .danger {
+  flex: 1;
+}

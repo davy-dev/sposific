@@ -28,6 +28,7 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 - V, ou les boutons en haut à droite : changer de vue
 - Clic sur un personnage : en prendre le contrôle (les autres se promènent seuls)
 - P, ou le bouton « Personnages » : ouvrir l'éditeur de personnages
+- M, ou le bouton « Aménager » : arranger la pièce (voir plus bas)
 - Bouton « Météo » : la vraie météo de votre ville (service gratuit Open-Meteo, mise à jour tous les
   quarts d'heure, jour et nuit compris), ou un temps choisi à la main : soleil, nuageux, couvert,
   brouillard, pluie, neige, orage, nuit
@@ -63,6 +64,8 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/ui/weatherPanel.ts` | Le panneau Météo |
 | `src/world/furniture.ts` | Le catalogue des meubles |
 | `src/world/layout.ts` | La description de la pièce (taille, couleurs, meubles), sauvegardée |
+| `src/ui/roomEditor.ts` | Le panneau Aménager : poser, tourner, déplacer, supprimer, taille, couleurs |
+| `src/world/photoColors.ts` | Les couleurs des murs et du sol tirées des photos (dans le navigateur) |
 | `src/world/world.ts` | La maison et le jardin, reconstruits quand la pièce change |
 | `src/world/interactable.ts` | Les objets qu'on utilise avec E (charnières, interrupteurs) |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
@@ -71,12 +74,26 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/ui/castPanel.ts` | Le panneau d'édition des personnages |
 | `src/navigation/navGrid.ts` | La grille de déplacement et la recherche de chemin (A*) |
 
+## Aménager la pièce
+
+Le panneau « Aménager » (touche M) permet de :
+
+- ajouter un meuble du catalogue : il suit la souris, R le tourne, un clic le pose, Échap annule ;
+- cliquer sur un meuble pour le choisir, puis le tourner (R), le déplacer ou le supprimer (Suppr) ;
+- changer la largeur et la profondeur de la pièce (le jardin s'adapte) ;
+- choisir la couleur des murs et du sol, ou les tirer de photos de votre pièce : les photos sont
+  analysées dans le navigateur, rien n'est envoyé sur Internet ;
+- revenir à la maison de départ.
+
+La pièce est gardée dans le navigateur, comme la troupe.
+
 ## Feuille de route
 
 1. **Fondations** : une pièce, une caméra, un personnage qui se déplace ✅
    - Vues à la 1re et 3e personne, déplacement au clavier ✅
 2. **Personnages customisables** : éditeur d'avatar, plusieurs personnages autonomes ✅
-3. **Pièce à partir de photos** : couleurs et meubles détectés par une IA de vision
+3. **Pièce à partir de photos** : éditeur d'aménagement et couleurs tirées des photos ✅ ;
+   détection automatique des meubles par une IA de vision (à décider)
 4. **Objet à partir d'une photo** : génération 3D par IA, simplifiée en low-poly
 
 Ensuite : s'inviter dans la pièce des autres, puis la VR/AR (WebXR).

@@ -8,7 +8,8 @@ import { CastPanel } from './ui/castPanel';
 import { WeatherPanel } from './ui/weatherPanel';
 import { Sky } from './world/sky';
 import type { Interactable } from './world/interactable';
-import { loadLayout } from './world/layout';
+import { RoomEditor } from './ui/roomEditor';
+import { loadLayout, saveLayout, type RoomLayout } from './world/layout';
 import { World } from './world/world';
 
 const container = document.querySelector<HTMLDivElement>('#app')!;
@@ -49,7 +50,8 @@ sun.shadow.camera.layers.enable(HEAD_LAYER); // la tête projette aussi une ombr
 scene.add(sun);
 
 // --- Monde ---------------------------------------------------------------
-const world = new World(scene, loadLayout());
+const initialLayout = loadLayout();
+const world = new World(scene, initialLayout);
 
 const cast = new Cast(scene, world.nav);
 /** Le personnage qu'on contrôle en ce moment. */
@@ -62,6 +64,27 @@ const panel = new CastPanel(cast, document.querySelector<HTMLButtonElement>('#ca
 const sky = new Sky(scene, sun, hemi);
 sky.setHouseSize(world.room.width, world.room.depth);
 new WeatherPanel(sky, document.querySelector<HTMLButtonElement>('#weather-toggle')!);
+
+// Le mode « Aménager » : la pièce change, on reconstruit la maison et le jardin.
+const editorButton = document.querySelector<HTMLButtonElement>('#room-toggle')!;
+const editor = new RoomEditor(initialLayout, {
+  scene,
+  camera,
+  canvas: renderer.domElement,
+  itemObject: (id) => world.room.items.get(id),
+  roomGroup: () => world.room.group,
+  apply: (layout: RoomLayout) => {
+    world.rebuild(layout);
+    cast.setNav(world.nav);
+    rig.setRoomSize(layout.width, layout.depth);
+    sky.setHouseSize(layout.width, layout.depth);
+    world.room.cutaway.visible = rig.mode !== 'overview';
+    saveLayout(layout);
+  },
+}, editorButton);
+// Un seul panneau ouvert à la fois sur la gauche.
+editorButton.addEventListener('click', () => panel.toggle(false));
+document.querySelector('#cast-toggle')!.addEventListener('click', () => editor.toggle(false));
 const refreshPanel = cast.onChange;
 let lastSelected = cast.selected;
 cast.onChange = () => {
@@ -125,7 +148,17 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 window.addEventListener('keydown', (e) => {
   // Pendant qu'on tape un nom, les touches ne pilotent pas le personnage.
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
+  if (editor.handleKey(e)) {
+    e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyM' && !e.repeat) {
+    panel.toggle(false);
+    editor.toggle();
+    return;
+  }
   if (e.code === 'KeyP' && !e.repeat) {
+    editor.toggle(false);
     panel.toggle();
     return;
   }
@@ -175,6 +208,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
   pointerDown = null;
   if (moved > 5) return;
+  // Pendant qu'on aménage, un clic sert à choisir ou poser un meuble.
+  if (editor.isOpen) {
+    editor.click(e);
+    return;
+  }
 
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
