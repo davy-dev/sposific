@@ -7,6 +7,7 @@ import { HEAD_LAYER, type Character } from './characters/character';
 import { CastPanel } from './ui/castPanel';
 import { NavGrid } from './navigation/navGrid';
 import { createGarden } from './world/garden';
+import type { Interactable } from './world/interactable';
 import { createRoom } from './world/room';
 
 const container = document.querySelector<HTMLDivElement>('#app')!;
@@ -54,6 +55,11 @@ const garden = createGarden(room.width, room.depth, room.doorway);
 scene.add(garden.group);
 // La grille de déplacement couvre tout le terrain : maison et jardin.
 const nav = new NavGrid(garden.width, garden.depth, [...room.obstacles, ...garden.obstacles], 0.25, garden.edgeMargin);
+// La porte bloque le passage différemment selon qu'elle est ouverte ou fermée.
+nav.setDynamicObstacle('porte', room.frontDoor.footprint);
+room.frontDoor.onFootprintChange = (footprint) => nav.setDynamicObstacle('porte', footprint);
+/** Tout ce qu'on peut utiliser avec E : porte, coffre, télé, balançoire. */
+const interactables: Interactable[] = [...room.interactables, ...garden.interactables];
 
 const cast = new Cast(scene, nav);
 /** Le personnage qu'on contrôle en ce moment. */
@@ -128,6 +134,10 @@ window.addEventListener('keydown', (e) => {
     panel.toggle();
     return;
   }
+  if (e.code === 'KeyE' && !e.repeat) {
+    aimed?.interact(hero());
+    return;
+  }
   if (e.code === 'KeyV' && !e.repeat) {
     const next = VIEW_ORDER[(VIEW_ORDER.indexOf(rig.mode) + 1) % VIEW_ORDER.length];
     setView(next);
@@ -187,10 +197,13 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
   // On accepte un clic sur le sol, un meuble ou un mur : le personnage va au plus près.
   // Les murs cachés en vue d'ensemble ne doivent pas intercepter le clic.
-  const hit = raycaster.intersectObjects([room.group, garden.group], true).find((h) => isShown(h.object));
+  const hit = raycaster
+    .intersectObjects([room.group, garden.group], true)
+    .find((h) => isShown(h.object) && !h.object.userData.aimOnly);
   if (!hit) return;
 
   const target = { x: hit.point.x, z: hit.point.z };
+  hero().leaveSeat?.(); // descendre de la balançoire pour aller ailleurs
   const path = nav.findPath(hero().position, target);
   if (!path) return; // aucun endroit accessible près du clic
   hero().followPath(path);
@@ -207,6 +220,83 @@ function isShown(object: THREE.Object3D): boolean {
   return true;
 }
 
+// --- Viser et agir : un petit rond au centre de l'écran, E pour ouvrir ou fermer ---
+const REACH = 2.2; // distance maximale, en mètres, entre le personnage et l'objet
+const crosshair = document.querySelector<HTMLDivElement>('#crosshair')!;
+const actionHint = document.querySelector<HTMLDivElement>('#action-hint')!;
+let aimed: Interactable | null = null;
+const screenCenter = new THREE.Vector2(0, 0);
+
+function findInteractable(object: THREE.Object3D): Interactable | null {
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) {
+    const found = interactables.find((i) => i.target === o);
+    if (found) return found;
+  }
+  return null;
+}
+
+function centerOf(i: Interactable): THREE.Vector3 {
+  return new THREE.Box3().setFromObject(i.target).getCenter(new THREE.Vector3());
+}
+
+function distanceToHero(point: THREE.Vector3): number {
+  const p = hero().worldPosition;
+  return Math.hypot(point.x - p.x, point.z - p.z);
+}
+
+/** L'objet le plus proche du personnage, s'il est assez près (et devant lui si `ahead`). */
+function nearestInteractable(maxDistance: number, ahead: THREE.Vector3 | null): Interactable | null {
+  let best: Interactable | null = null;
+  let bestDistance = maxDistance;
+  const p = hero().worldPosition;
+  for (const i of interactables) {
+    const c = centerOf(i);
+    const d = distanceToHero(c);
+    if (d >= bestDistance) continue;
+    if (ahead) {
+      const toObject = new THREE.Vector3(c.x - p.x, 0, c.z - p.z).normalize();
+      if (toObject.dot(ahead) < 0.5) continue; // pas devant (plus de 60° de côté)
+    }
+    best = i;
+    bestDistance = d;
+  }
+  return best;
+}
+
+/**
+ * Cherche ce que vise le rond. En 1re personne, le rayon part de l'œil ; en
+ * 3e personne, il part de la tête du personnage, dans la direction de la caméra.
+ * Si le rayon ne touche rien d'utile, on prend un objet tout proche devant soi
+ * (pratique pour un coffre posé par terre). En vue d'ensemble : l'objet le plus proche.
+ */
+function updateAim(): void {
+  aimed = null;
+  const seat = hero().isSeated ? hero().root.parent : null;
+  if (seat) {
+    // Assis : E sert toujours à descendre, où que l'on regarde.
+    aimed = findInteractable(seat);
+  } else if (rig.mode === 'overview') {
+    aimed = nearestInteractable(REACH, null);
+  } else {
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    if (rig.mode === 'first-person') {
+      raycaster.setFromCamera(screenCenter, camera);
+    } else {
+      const eye = hero().worldPosition.clone();
+      eye.y += hero().eyeHeight;
+      raycaster.set(eye, direction);
+    }
+    // Le premier objet touché : on ne peut pas viser à travers un mur.
+    const hit = raycaster.intersectObjects([room.group, garden.group], true).find((h) => isShown(h.object));
+    if (hit && distanceToHero(hit.point) <= REACH) aimed = findInteractable(hit.object);
+    if (!aimed) aimed = nearestInteractable(1.6, direction.setY(0).normalize());
+  }
+  crosshair.hidden = rig.mode === 'overview';
+  crosshair.classList.toggle('active', aimed !== null);
+  actionHint.hidden = aimed === null;
+  if (aimed) actionHint.textContent = `E : ${aimed.hint(hero())}`;
+}
+
 // --- Boucle principale -----------------------------------------------------
 const timer = new THREE.Timer();
 timer.connect(document); // met le temps en pause quand l'onglet est caché
@@ -217,6 +307,7 @@ renderer.setAnimationLoop((time) => {
 
   const direction = rig.toGroundDirection(axis(FORWARD, BACKWARD), axis(RIGHT, LEFT));
   if (direction) {
+    hero().leaveSeat?.(); // une touche de déplacement fait descendre de la balançoire
     hero().steer(direction);
     marker.visible = false;
   } else if (pressed.size === 0) {
@@ -224,12 +315,15 @@ renderer.setAnimationLoop((time) => {
   }
 
   cast.update(dt);
+  for (const i of interactables) i.update(dt);
   if (!hero().isWalking) marker.visible = false;
   marker.rotation.z += dt * 1.5;
-  selectionRing.position.x = hero().root.position.x;
-  selectionRing.position.z = hero().root.position.z;
-  selectionRing.visible = rig.mode !== 'first-person';
+  const heroPos = hero().worldPosition;
+  selectionRing.position.x = heroPos.x;
+  selectionRing.position.z = heroPos.z;
+  selectionRing.visible = rig.mode !== 'first-person' && !hero().isSeated;
   rig.update(dt);
+  updateAim();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 });

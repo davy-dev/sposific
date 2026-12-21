@@ -13,9 +13,13 @@ export class NavGrid {
   private readonly cols: number;
   private readonly rows: number;
   private readonly blocked: Uint8Array;
+  /** Cases bloquées par les murs et les meubles, qui ne bougent jamais. */
+  private readonly fixedBlocked: Uint8Array;
   private readonly originX: number;
   private readonly originZ: number;
   private readonly cell: number;
+  /** Obstacles qui changent (une porte ouverte ou fermée), rangés par nom. */
+  private readonly dynamic = new Map<string, Footprint>();
 
   constructor(width: number, depth: number, obstacles: Footprint[], cell = 0.25, wallMargin = 0.25) {
     this.cell = cell;
@@ -23,7 +27,7 @@ export class NavGrid {
     this.rows = Math.round(depth / cell);
     this.originX = -width / 2;
     this.originZ = -depth / 2;
-    this.blocked = new Uint8Array(this.cols * this.rows);
+    this.fixedBlocked = new Uint8Array(this.cols * this.rows);
 
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
@@ -33,10 +37,33 @@ export class NavGrid {
           x > -this.originX - wallMargin ||
           z < this.originZ + wallMargin ||
           z > -this.originZ - wallMargin;
-        const inObstacle = obstacles.some((o) => x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ);
-        if (nearWall || inObstacle) this.blocked[r * this.cols + c] = 1;
+        if (nearWall || obstacles.some((o) => this.contains(o, x, z))) this.fixedBlocked[r * this.cols + c] = 1;
       }
     }
+    this.blocked = this.fixedBlocked.slice();
+  }
+
+  /** Ajoute, déplace ou retire (null) un obstacle qui change, comme une porte. */
+  setDynamicObstacle(name: string, footprint: Footprint | null): void {
+    if (footprint) this.dynamic.set(name, footprint);
+    else this.dynamic.delete(name);
+    this.blocked.set(this.fixedBlocked);
+    for (const o of this.dynamic.values()) {
+      const c0 = Math.max(0, Math.floor((o.minX - this.originX) / this.cell));
+      const c1 = Math.min(this.cols - 1, Math.floor((o.maxX - this.originX) / this.cell));
+      const r0 = Math.max(0, Math.floor((o.minZ - this.originZ) / this.cell));
+      const r1 = Math.min(this.rows - 1, Math.floor((o.maxZ - this.originZ) / this.cell));
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const { x, z } = this.cellCenter(c, r);
+          if (this.contains(o, x, z)) this.blocked[r * this.cols + c] = 1;
+        }
+      }
+    }
+  }
+
+  private contains(o: Footprint, x: number, z: number): boolean {
+    return x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ;
   }
 
   /** Un point libre tiré au hasard, éventuellement à moins de `maxDistance` d'un point. */

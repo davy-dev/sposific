@@ -94,7 +94,7 @@ export class CameraRig {
     this.pitch = mode === 'third-person' ? 0.35 : 0;
     if (mode === 'first-person') this.camera.layers.disable(HEAD_LAYER);
     else this.camera.layers.enable(HEAD_LAYER);
-    this.smoothedTarget.copy(this.hero.root.position);
+    this.smoothedTarget.copy(this.hero.worldPosition);
     this.update(1); // place la caméra tout de suite, sans glissement
   }
 
@@ -104,7 +104,7 @@ export class CameraRig {
     this.hero = hero;
     if (this.mode !== 'overview') {
       this.yaw = hero.facing + Math.PI;
-      this.smoothedTarget.copy(hero.root.position);
+      this.smoothedTarget.copy(hero.worldPosition);
     }
   }
 
@@ -129,12 +129,12 @@ export class CameraRig {
       return;
     }
 
-    const heroPos = this.hero.root.position;
+    const heroPos = this.hero.worldPosition.clone();
     this.smoothedTarget.lerp(heroPos, Math.min(1, dt * FOLLOW_SMOOTHING));
 
     if (this.mode === 'first-person') {
       // Pas de lissage ici : la caméra doit rester exactement dans la tête.
-      this.camera.position.set(heroPos.x, this.hero.eyeHeight, heroPos.z);
+      this.camera.position.set(heroPos.x, heroPos.y + this.hero.eyeHeight, heroPos.z);
       // yaw pointe derrière le personnage en 3e personne : on regarde à l'opposé.
       const lookYaw = this.yaw + Math.PI;
       const look = new THREE.Vector3(
@@ -147,7 +147,7 @@ export class CameraRig {
     }
 
     // 3e personne : la caméra est sur une sphère autour du personnage.
-    const focus = this.smoothedTarget.clone().setY(1.2 * this.hero.appearance.height);
+    const focus = this.smoothedTarget.clone().setY(this.smoothedTarget.y + 1.2 * this.hero.appearance.height);
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch),
       Math.sin(this.pitch),

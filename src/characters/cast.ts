@@ -67,6 +67,7 @@ export class Cast {
     if (index === -1) return;
     this.characters.splice(index, 1);
     this.pauses.delete(character);
+    character.leaveSeat?.();
     character.dispose();
     if (this.selected === character) this.select(this.characters[Math.max(0, index - 1)]);
     else this.changed();
@@ -97,7 +98,9 @@ export class Cast {
       if (c !== this.selected && !c.isWalking) {
         const pause = (this.pauses.get(c) ?? 0) - dt;
         if (pause <= 0) {
-          this.wander(c);
+          // Assis sur la balançoire : il finit par descendre, puis repart se promener.
+          if (c.isSeated) c.leaveSeat?.();
+          else this.wander(c);
           this.pauses.set(c, 2 + Math.random() * 5); // la pause commencera à l'arrivée
         } else {
           this.pauses.set(c, pause);

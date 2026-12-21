@@ -28,6 +28,9 @@ Puis ouvrez l'adresse affichée (en général http://localhost:5173).
 - V, ou les boutons en haut à droite : changer de vue
 - Clic sur un personnage : en prendre le contrôle (les autres se promènent seuls)
 - P, ou le bouton « Personnages » : ouvrir l'éditeur de personnages
+- E : agir sur ce que vise le petit rond au centre de l'écran (ou, en vue d'ensemble, sur l'objet le
+  plus proche) : ouvrir ou fermer la porte d'entrée et le coffre à jouets, allumer la télé avec la
+  télécommande de la table basse, s'asseoir sur la balançoire (E ou une touche de déplacement pour descendre)
 
 ## Les vues
 
@@ -51,7 +54,8 @@ navigateur (localStorage) : on les retrouve en rouvrant la page.
 | `src/main.ts` | Rendu, lumières, clic et clavier pour se déplacer, boutons de vue, boucle principale |
 | `src/camera/cameraRig.ts` | Les trois vues de caméra et le passage de l'une à l'autre |
 | `src/world/room.ts` | La maison : murs, porte, meubles (et leur emprise au sol) |
-| `src/world/garden.ts` | Le jardin autour de la maison |
+| `src/world/garden.ts` | Le jardin autour de la maison, et la balançoire |
+| `src/world/interactable.ts` | Les objets qu'on utilise avec E (charnières, interrupteurs) |
 | `src/characters/appearance.ts` | Ce qui décrit un personnage : options, couleurs, tirage au hasard |
 | `src/characters/character.ts` | Le modèle 3D d'un personnage, son nom affiché et son animation de marche |
 | `src/characters/cast.ts` | La troupe : ajout, suppression, sélection, promenades, sauvegarde |

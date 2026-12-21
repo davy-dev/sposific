@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Character } from '../characters/character';
+import type { Interactable } from './interactable';
 import { box, mesh, type Footprint } from './room';
 
 export interface Garden {
@@ -7,6 +9,8 @@ export interface Garden {
   width: number;
   depth: number;
   obstacles: Footprint[];
+  /** Ce qu'on peut utiliser avec la touche E (la balançoire). */
+  interactables: Interactable[];
   /** Distance au bord du terrain où l'on ne peut pas aller (la clôture). */
   edgeMargin: number;
 }
@@ -80,7 +84,11 @@ function bench(): THREE.Group {
   return g;
 }
 
-function swing(): THREE.Group {
+const SWING_BAR_Y = 2.15;
+const SWING_SEAT_Y = 0.52;
+
+/** La balançoire : deux sièges qui pendent à une barre, chacun sur son pivot. */
+function swingFrame(): { group: THREE.Group; seats: THREE.Group[]; pivots: THREE.Group[] } {
   const g = new THREE.Group();
   const metal = 0xe0574f;
   for (const x of [-0.9, 0.9]) {
@@ -93,18 +101,92 @@ function swing(): THREE.Group {
   }
   const bar = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 6), metal);
   bar.rotation.z = Math.PI / 2;
-  bar.position.y = 2.15;
+  bar.position.y = SWING_BAR_Y;
   g.add(bar);
+  const seats: THREE.Group[] = [];
+  const pivots: THREE.Group[] = [];
   for (const x of [-0.4, 0.4]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, SWING_BAR_Y, 0);
+    const ropeLength = SWING_BAR_Y - SWING_SEAT_Y;
     for (const ropeX of [-0.18, 0.18]) {
-      const rope = mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.6, 3), 0xd8d0c0);
-      rope.position.set(x + ropeX, 1.35, 0);
+      const rope = mesh(new THREE.CylinderGeometry(0.012, 0.012, ropeLength, 3), 0xd8d0c0);
+      rope.position.set(ropeX, -ropeLength / 2, 0);
       rope.castShadow = false;
-      g.add(rope);
+      pivot.add(rope);
     }
-    g.add(box(0.44, 0.04, 0.2, 0x4f8fc9, x, 0.52, 0));
+    pivot.add(box(0.44, 0.04, 0.2, 0x4f8fc9, 0, -ropeLength - 0.02, 0));
+    // Le point où l'on s'assoit : le dessus de l'assise.
+    const seat = new THREE.Group();
+    seat.position.set(0, -ropeLength + 0.02, 0);
+    pivot.add(seat);
+    g.add(pivot);
+    seats.push(seat);
+    pivots.push(pivot);
   }
-  return g;
+  return { group: g, seats, pivots };
+}
+
+/** On s'assoit sur la balançoire avec E, elle se balance, et E à nouveau pour descendre. */
+class Swing implements Interactable {
+  readonly target: THREE.Object3D;
+  private readonly seats: THREE.Group[];
+  private readonly pivots: THREE.Group[];
+  private readonly riders: (Character | null)[];
+  private readonly time: number[];
+  private readonly amplitude: number[];
+  private readonly scene: () => THREE.Object3D;
+
+  constructor(frame: ReturnType<typeof swingFrame>, scene: () => THREE.Object3D) {
+    this.target = frame.group;
+    this.seats = frame.seats;
+    this.pivots = frame.pivots;
+    this.riders = frame.seats.map(() => null);
+    this.time = frame.seats.map((_, i) => i * 1.3);
+    this.amplitude = frame.seats.map(() => 0);
+    this.scene = scene;
+  }
+
+  hint(actor: Character): string {
+    if (this.riders.includes(actor)) return 'descendre de la balançoire';
+    return this.riders.includes(null) ? "s'asseoir sur la balançoire" : 'la balançoire est prise';
+  }
+
+  interact(actor: Character): void {
+    const current = this.riders.indexOf(actor);
+    if (current !== -1) {
+      this.release(current);
+      return;
+    }
+    // Le siège libre le plus proche du personnage.
+    const free = this.riders
+      .map((rider, i) => ({ rider, i, d: this.seats[i].getWorldPosition(new THREE.Vector3()).distanceTo(actor.worldPosition) }))
+      .filter((s) => s.rider === null)
+      .sort((a, b) => a.d - b.d)[0];
+    if (!free) return;
+    this.riders[free.i] = actor;
+    actor.sitOn(this.seats[free.i], () => this.release(free.i));
+  }
+
+  private release(i: number): void {
+    const rider = this.riders[i];
+    if (!rider) return;
+    this.riders[i] = null;
+    // On descend devant la balançoire.
+    const front = new THREE.Vector3(0, 0, 1.25).applyQuaternion(this.target.quaternion);
+    const seatPos = this.pivots[i].getWorldPosition(new THREE.Vector3());
+    rider.standUp(this.scene(), { x: seatPos.x + front.x, z: seatPos.z + front.z }, this.target.rotation.y);
+  }
+
+  update(dt: number): void {
+    this.pivots.forEach((pivot, i) => {
+      // Avec quelqu'un dessus, la balançoire prend de l'élan ; vide, elle s'arrête.
+      const goal = this.riders[i] ? 0.55 : 0;
+      this.amplitude[i] = THREE.MathUtils.damp(this.amplitude[i], goal, 0.8, dt);
+      this.time[i] += dt;
+      pivot.rotation.x = Math.sin(this.time[i] * 2.2) * this.amplitude[i];
+    });
+  }
 }
 
 /** Une clôture de jardin en bois, du point a au point b. */
@@ -202,7 +284,10 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
     group.add(bed); // on peut marcher dans les fleurs
   });
   place(bench(), -5, 8.3, Math.PI);
-  place(swing(), 7.5, 8.3);
+  const swingParts = swingFrame();
+  place(swingParts.group, 7.5, 8.3, Math.PI); // les sièges regardent la maison
+  // Quand on descend, on revient dans la scène (le parent du jardin).
+  const swing = new Swing(swingParts, () => group.parent ?? group);
 
   // Clôture tout autour, avec un portail ouvert face à l'allée.
   const f = FENCE_INSET;
@@ -215,5 +300,5 @@ export function createGarden(houseWidth: number, houseDepth: number, door: { x: 
     fence(door.x + gateHalf, halfD - f, halfW - f, halfD - f),
   );
 
-  return { group, width, depth, obstacles, edgeMargin: FENCE_INSET + 0.35 };
+  return { group, width, depth, obstacles, interactables: [swing], edgeMargin: FENCE_INSET + 0.35 };
 }

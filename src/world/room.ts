@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Hinged, Switch, type Interactable } from './interactable';
 
 /** Rectangle au sol (en mètres) que les personnages ne peuvent pas traverser. */
 export interface Footprint {
@@ -22,6 +23,10 @@ export interface Room {
   cutaway: THREE.Group;
   /** Le milieu de la porte d'entrée, sur le mur de devant. */
   doorway: { x: number; z: number; width: number };
+  /** Ce qu'on peut ouvrir ou fermer avec la touche E. */
+  interactables: Interactable[];
+  /** La porte d'entrée, dont l'emprise au sol change quand on l'ouvre. */
+  frontDoor: Hinged;
 }
 
 const WALL_HEIGHT = 2.6;
@@ -182,10 +187,16 @@ function tvStand(): THREE.Group {
   g.add(box(1.2, 0.7, 0.05, 0x1b1b1b, 0, 0.62, 0));
   const screen = new THREE.Mesh(
     new THREE.PlaneGeometry(1.12, 0.62),
-    new THREE.MeshStandardMaterial({ color: 0x24334a, emissive: 0x3d6fa8, emissiveIntensity: 0.35 }),
+    new THREE.MeshStandardMaterial({ color: 0x111418, emissive: 0x000000, roughness: 0.3 }),
   );
+  screen.name = 'tv-screen';
   screen.position.set(0, 0.97, 0.03);
   g.add(screen);
+  // La lueur de l'écran sur la pièce, quand la télé est allumée.
+  const glow = new THREE.PointLight(0x7fb2ff, 0, 4, 1.5);
+  glow.name = 'tv-glow';
+  glow.position.set(0, 0.97, 0.5);
+  g.add(glow);
   return g;
 }
 
@@ -237,18 +248,28 @@ function sideboard(): THREE.Group {
   return g;
 }
 
-/** Un coffre à jouets, pour les enfants de la famille. */
-function toyBox(): THREE.Group {
+/** Un coffre à jouets, pour les enfants de la famille. Son couvercle s'ouvre. */
+function toyBox(): { group: THREE.Group; lid: THREE.Group } {
   const g = new THREE.Group();
   g.add(box(0.8, 0.45, 0.5, 0x4f8fc9, 0, 0, 0));
-  g.add(box(0.84, 0.06, 0.54, 0xf2d34f, 0, 0.45, 0));
+  // Des jouets à l'intérieur, qu'on voit quand le couvercle est levé.
+  g.add(box(0.72, 0.3, 0.42, 0x2f5f8f, 0, 0.12, 0));
+  const teddy = mesh(new THREE.IcosahedronGeometry(0.1, 0), 0xb07a4a);
+  teddy.position.set(-0.15, 0.47, 0);
+  g.add(teddy);
+  g.add(box(0.12, 0.12, 0.12, 0xe0574f, 0.15, 0.42, 0.05));
+  // Le couvercle pivote sur une charnière à l'arrière.
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.45, -0.27);
+  lid.add(box(0.84, 0.06, 0.54, 0xf2d34f, 0, 0, 0.27));
+  g.add(lid);
   const ball = mesh(new THREE.IcosahedronGeometry(0.13, 1), 0xe0574f);
   ball.position.set(0.6, 0.13, 0.25);
   g.add(ball);
   const cube = box(0.16, 0.16, 0.16, 0x5fb36a, -0.55, 0, 0.3);
   cube.rotation.y = 0.5;
   g.add(cube);
-  return g;
+  return { group: g, lid };
 }
 
 function rug(radius = 1.5, color = 0xd7a86e): THREE.Mesh {
@@ -336,12 +357,38 @@ export function createRoom(width = 12, depth = 9): Room {
   cutaway.add(noShadow(box(DOOR_WIDTH + 0.16, 0.08, T + 0.04, trim, DOOR_X, DOOR_HEIGHT, frontZ)));
   const ceiling = noShadow(box(width + WALL_THICKNESS * 2, 0.1, depth + WALL_THICKNESS * 2, 0xf4efe6, 0, WALL_HEIGHT, 0));
   cutaway.add(ceiling);
-  // La porte d'entrée, grande ouverte vers le jardin.
+  // La porte d'entrée : elle pivote sur sa charnière et s'ouvre vers le jardin.
   const leafWidth = DOOR_WIDTH - 0.1;
-  const door = noShadow(box(0.06, DOOR_HEIGHT - 0.05, leafWidth, 0x8a5c34, doorLeft + 0.05, 0, halfD + T + leafWidth / 2));
-  cutaway.add(door);
-  const knob = noShadow(box(0.08, 0.06, 0.06, 0xd9b45a, doorLeft + 0.11, 1.0, halfD + T + leafWidth - 0.1));
-  cutaway.add(knob);
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(doorLeft + 0.05, 0, frontZ);
+  doorPivot.add(noShadow(box(leafWidth, DOOR_HEIGHT - 0.05, 0.06, 0x8a5c34, leafWidth / 2, 0, 0)));
+  for (const side of [-1, 1]) {
+    doorPivot.add(noShadow(box(0.06, 0.06, 0.06, 0xd9b45a, leafWidth - 0.12, 1.0, side * 0.06)));
+  }
+  // On peut viser la porte même ouverte : une zone invisible remplit l'encadrement.
+  const doorTarget = new THREE.Group();
+  const doorwayZone = new THREE.Mesh(
+    new THREE.BoxGeometry(DOOR_WIDTH, DOOR_HEIGHT, T),
+    new THREE.MeshBasicMaterial({ visible: false }),
+  );
+  doorwayZone.position.set(DOOR_X, DOOR_HEIGHT / 2, frontZ);
+  doorwayZone.userData.aimOnly = true; // sert à viser, pas à cliquer pour marcher
+  doorTarget.add(doorPivot, doorwayZone);
+  cutaway.add(doorTarget);
+  const doorMargin = 0.1;
+  const frontDoor = new Hinged({
+    pivot: doorPivot,
+    target: doorTarget,
+    axis: 'y',
+    closedAngle: 0,
+    openAngle: -Math.PI / 2, // le battant tourne vers l'extérieur
+    startOpen: true,
+    name: 'la porte',
+    footprints: {
+      closed: { minX: doorLeft, maxX: doorRight, minZ: halfD - doorMargin, maxZ: halfD + T + doorMargin },
+      open: { minX: doorLeft - doorMargin, maxX: doorLeft + 0.1 + doorMargin, minZ: halfD + T, maxZ: halfD + T + leafWidth + doorMargin },
+    },
+  });
   const sideWindow = windowFrame();
   sideWindow.position.set(halfW - 0.02, 0.9, -1.4);
   sideWindow.rotation.y = -Math.PI / 2;
@@ -358,8 +405,6 @@ export function createRoom(width = 12, depth = 9): Room {
     { minX: halfW, maxX: halfW + T, minZ: -halfD - T, maxZ: halfD + T },
     { minX: -halfW - T, maxX: doorLeft, minZ: halfD, maxZ: halfD + T },
     { minX: doorRight, maxX: halfW + T, minZ: halfD, maxZ: halfD + T },
-    // le battant ouvert de la porte
-    { minX: doorLeft, maxX: doorLeft + 0.1, minZ: halfD + T, maxZ: halfD + T + leafWidth },
   ];
   for (const w of walls) {
     obstacles.push({ minX: w.minX - wallMargin, maxX: w.maxX + wallMargin, minZ: w.minZ - wallMargin, maxZ: w.maxZ + wallMargin });
@@ -395,7 +440,40 @@ export function createRoom(width = 12, depth = 9): Room {
   lay(rug(1.7), -3, -2.3);
   place(sofa(), -3, -halfD + 0.6);
   place(coffeeTable(), -3, -2.5);
-  place(tvStand(), -3, -0.6, Math.PI);
+  const tv = tvStand();
+  place(tv, -3, -0.6, Math.PI);
+
+  // La télécommande, posée sur la table basse : elle allume et éteint la télé.
+  const remote = new THREE.Group();
+  remote.add(box(0.07, 0.025, 0.18, 0x2a2a2a, 0, 0, 0));
+  remote.add(box(0.025, 0.01, 0.025, 0xe0574f, 0, 0.025, 0.06)); // bouton rouge
+  for (const z of [-0.01, -0.045]) remote.add(box(0.04, 0.008, 0.02, 0x9d9ab0, 0, 0.025, z));
+  remote.position.set(-3.3, 0.44, -2.55);
+  remote.rotation.y = 0.4;
+  group.add(remote);
+  const screen = tv.getObjectByName('tv-screen') as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  const glow = tv.getObjectByName('tv-glow') as THREE.PointLight;
+  let showTime = 0;
+  const tvSwitch = new Switch({
+    target: remote,
+    name: 'la télé',
+    onChange: (on) => {
+      screen.material.emissive.set(on ? 0x3d6fa8 : 0x000000);
+      screen.material.emissiveIntensity = on ? 1 : 0;
+      glow.intensity = on ? 2.5 : 0;
+    },
+    // Une « émission » : les couleurs de l'écran changent doucement, avec de petits scintillements.
+    onUpdate: (on, dt) => {
+      if (!on) return;
+      showTime += dt;
+      const hue = (showTime * 0.05) % 1;
+      const flicker = 0.85 + 0.15 * Math.sin(showTime * 13) * Math.sin(showTime * 7.3);
+      screen.material.emissive.setHSL(hue, 0.6, 0.5);
+      screen.material.emissiveIntensity = flicker;
+      glow.color.setHSL(hue, 0.5, 0.6);
+      glow.intensity = 2.5 * flicker;
+    },
+  });
   place(armchair(), -5.1, -2.4, Math.PI / 2);
   place(floorLamp(), -4.7, -halfD + 0.4);
   place(bookshelf(), -halfW + 0.3, 1.2, Math.PI / 2);
@@ -412,11 +490,23 @@ export function createRoom(width = 12, depth = 9): Room {
 
   // Coin jeux et plantes
   lay(rug(1.1, 0x9fc7e8), 4, 2.6);
-  place(toyBox(), 4.6, 3.6);
+  const toys = toyBox();
+  place(toys.group, 4.6, 3.6);
+  const toyChest = new Hinged({ pivot: toys.lid, target: toys.group, axis: 'x', closedAngle: 0, openAngle: -1.7, startOpen: false, name: 'le coffre à jouets' });
   place(plant(), halfW - 0.6, -halfD + 0.5);
   place(plant(), -halfW + 0.45, halfD - 0.6);
   place(plant(), halfW - 0.5, halfD - 0.5);
   place(plant(), -0.9, -halfD + 0.45);
 
-  return { group, floor, width, depth, obstacles, cutaway, doorway: { x: DOOR_X, z: halfD + T, width: DOOR_WIDTH } };
+  return {
+    group,
+    floor,
+    width,
+    depth,
+    obstacles,
+    cutaway,
+    doorway: { x: DOOR_X, z: halfD + T, width: DOOR_WIDTH },
+    interactables: [frontDoor, toyChest, tvSwitch],
+    frontDoor,
+  };
 }

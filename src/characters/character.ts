@@ -157,6 +157,11 @@ export class Character {
   private walkCycle = 0;
   private heading = 0;
   private headHidden = false;
+  /** Le siège où le personnage est assis (balançoire), ou null. */
+  private seat: THREE.Object3D | null = null;
+  /** Pour faire descendre le personnage de son siège (donné par le siège lui-même). */
+  leaveSeat: (() => void) | null = null;
+  private readonly worldPos = new THREE.Vector3();
 
   constructor(appearance: Appearance = defaultAppearance) {
     this.appearance = { ...appearance };
@@ -248,8 +253,43 @@ export class Character {
     return EYE_HEIGHT * this.appearance.height;
   }
 
+  /** Position au sol, dans le monde (même assis sur une balançoire qui bouge). */
   get position(): Point {
-    return { x: this.root.position.x, z: this.root.position.z };
+    const p = this.worldPosition;
+    return { x: p.x, z: p.z };
+  }
+
+  get worldPosition(): THREE.Vector3 {
+    return this.root.getWorldPosition(this.worldPos);
+  }
+
+  get isSeated(): boolean {
+    return this.seat !== null;
+  }
+
+  /**
+   * S'asseoir sur un siège : le personnage devient un enfant du siège et suit
+   * ses mouvements. Le siège est un objet dont l'origine est le dessus de l'assise.
+   */
+  sitOn(seat: THREE.Object3D, leave: () => void): void {
+    this.stop();
+    this.seat = seat;
+    this.leaveSeat = leave;
+    seat.add(this.root);
+    // Les hanches (à 0,7 × la taille) se posent sur l'assise.
+    this.root.position.set(0, -0.7 * this.appearance.height + 0.02, -0.06);
+    this.root.rotation.set(0, 0, 0);
+    this.heading = 0;
+  }
+
+  /** Se lever et revenir dans la scène, à l'endroit donné. */
+  standUp(scene: THREE.Object3D, spot: Point, facing: number): void {
+    if (!this.seat) return;
+    this.seat = null;
+    this.leaveSeat = null;
+    scene.add(this.root);
+    this.root.position.set(spot.x, 0, spot.z);
+    this.faceTowards(facing);
   }
 
   setPosition(p: Point): void {
@@ -285,17 +325,30 @@ export class Character {
 
   /** L'angle vers lequel le personnage regarde (0 = vers +z). */
   get facing(): number {
-    return this.root.rotation.y;
+    // Dans le monde : assis sur une balançoire tournée, le siège compte aussi.
+    const forward = this.root.getWorldDirection(new THREE.Vector3());
+    return Math.atan2(forward.x, forward.z);
   }
 
   update(dt: number): void {
+    if (this.seat) {
+      // Assis : jambes tendues vers l'avant, mains sur les cordes.
+      this.path = [];
+      this.steering = null;
+      this.leftLeg.rotation.x = this.rightLeg.rotation.x = -1.45;
+      this.leftArm.rotation.x = this.rightArm.rotation.x = -2.7;
+      this.body.position.y = 0;
+      return;
+    }
     const target = this.path[0];
     const step = this.walkSpeed * dt;
     if (this.steering) {
       const { x: sx, z: sz } = this.steering;
       const { x, z } = this.root.position;
+      // Coincé dans un obstacle (une porte vient de se fermer) : on le laisse en sortir.
+      const stuck = !this.canStandAt({ x, z });
       // On essaie d'avancer, sinon de glisser le long de l'obstacle.
-      if (this.canStandAt({ x: x + sx * step, z: z + sz * step })) {
+      if (stuck || this.canStandAt({ x: x + sx * step, z: z + sz * step })) {
         this.root.position.x += sx * step;
         this.root.position.z += sz * step;
       } else if (this.canStandAt({ x: x + sx * step, z })) {
@@ -313,9 +366,16 @@ export class Character {
         this.root.position.z = target.z;
         this.path.shift();
       } else {
-        this.root.position.x += (dx / distance) * step;
-        this.root.position.z += (dz / distance) * step;
-        this.heading = Math.atan2(dx, dz);
+        const next = { x: this.root.position.x + (dx / distance) * step, z: this.root.position.z + (dz / distance) * step };
+        const here = this.position;
+        // Le chemin a été barré en route (porte fermée) : on s'arrête.
+        if (!this.canStandAt(next) && this.canStandAt(here)) {
+          this.path = [];
+        } else {
+          this.root.position.x = next.x;
+          this.root.position.z = next.z;
+          this.heading = Math.atan2(dx, dz);
+        }
       }
     }
 
