@@ -120,8 +120,12 @@ export class Sky {
       const c = cloud(this.cloudMaterial);
       // Ordre mélangé : même avec peu de nuages, ils sont répartis tout autour.
       const angle = (((i * 9) % HORIZON_CLOUDS) / HORIZON_CLOUDS) * Math.PI * 2 + Math.random() * 0.2;
-      const radius = 58 + Math.random() * 14;
-      c.position.set(Math.cos(angle) * radius, 7 + Math.random() * 6, Math.sin(angle) * radius);
+      // Un sur deux flotte plus bas, au-delà du bord du jardin : c'est la bande de ciel
+      // qu'on voit en vue d'ensemble. Depuis le sol, le terrain les cache.
+      const low = i % 2 === 0;
+      const radius = (low ? 55 : 58) + Math.random() * 14;
+      const height = low ? -9 + Math.random() * 5 : 7 + Math.random() * 6;
+      c.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
       c.scale.setScalar(2.6 + Math.random() * 2);
       c.rotation.y = -angle + Math.PI / 2;
       scene.add(c);
@@ -247,7 +251,7 @@ export class Sky {
       c.position.x += this.cloudSpeed[i] * wind * dt;
       if (c.position.x > 85) c.position.x = -85;
     });
-    const horizonGoal = Math.round((look.cloudCount / MAX_CLOUDS) * HORIZON_CLOUDS);
+    const horizonGoal = Math.max(8, Math.round((look.cloudCount / MAX_CLOUDS) * HORIZON_CLOUDS));
     this.horizon.forEach((c, i) => {
       c.visible = i < horizonGoal;
       this.horizonAngle[i] += wind * 0.0025 * dt;
