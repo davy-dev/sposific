@@ -26,6 +26,8 @@ export interface Building {
   doors: { name: string; door: Hinged }[];
   /** Cache les étages et la façade, pour voir dans l'appartement d'en haut. */
   setOpenView(open: boolean): void;
+  /** L'intérieur n'est dessiné que quand on est dedans ou tout près (on ne le voit pas d'ailleurs). */
+  setInteriorVisible(visible: boolean): void;
 }
 
 function noShadow<T extends THREE.Object3D>(o: T): T {
@@ -161,6 +163,9 @@ export function createBuilding(cx: number, cz: number): Building {
     },
   });
 
+  // Tout ce qui suit est à l'intérieur : rangé à part, pour ne pas le dessiner de loin.
+  const shellCount = group.children.length;
+
   // Cloison entre le hall et l'appartement, avec la porte de l'appartement.
   const wallX = -2.5;
   const aptDoorZ0 = 1.2;
@@ -271,6 +276,11 @@ export function createBuilding(cx: number, cz: number): Building {
   place('plante', 4.0, -4.5);
   place('tapis-vert', 5.6, -1.0);
 
+  const inside = new THREE.Group();
+  inside.userData.mergeRoot = true;
+  for (const child of group.children.slice(shellCount)) inside.add(child);
+  group.add(inside);
+
   // --- Étages (décor) et toit ----------------------------------------------
   for (let f = 1; f <= FLOORS; f++) {
     const y = f * H;
@@ -331,6 +341,9 @@ export function createBuilding(cx: number, cz: number): Building {
     setOpenView(open: boolean) {
       upper.visible = !open;
       front.visible = !open;
+    },
+    setInteriorVisible(visible: boolean) {
+      inside.visible = visible;
     },
   };
 }

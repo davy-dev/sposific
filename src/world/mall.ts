@@ -342,6 +342,8 @@ export interface Mall {
   obstacles: Footprint[];
   interactables: Interactable[];
   setOpenView(open: boolean): void;
+  /** Les magasins ne sont dessinés que quand on est dedans ou tout près. */
+  setInteriorVisible(visible: boolean): void;
 }
 
 /**
@@ -407,6 +409,9 @@ export function createMall(cx: number, cz: number, handlers: ShopHandlers): Mall
   upper.add(bigSign);
   upper.add(box(9.3, 0.15, 0.3, 0xe0574f, 0, HEIGHT + 0.2, hd + 0.05));
   upper.add(box(9.3, 0.15, 0.3, 0x1d4f9c, 0, HEIGHT + 2.0, hd + 0.05));
+
+  // Tout ce qui suit est à l'intérieur : rangé à part, pour ne pas le dessiner de loin.
+  const shellCount = group.children.length;
 
   // Les emplacements des magasins : cinq au fond, quatre devant (le hall d'entrée au milieu).
   const backZ0 = -hd + T;
@@ -526,6 +531,11 @@ export function createMall(cx: number, cz: number, handlers: ShopHandlers): Mall
     block(x - 0.3, x + 0.3, frontZ1 - 0.9, frontZ1 - 0.3);
   }
 
+  const inside = new THREE.Group();
+  inside.userData.mergeRoot = true;
+  for (const child of group.children.slice(shellCount)) inside.add(child);
+  group.add(inside);
+
   return {
     group,
     interior: { minX: cx - hw + T, maxX: cx + hw - T, minZ: cz - hd + T, maxZ: cz + hd - T },
@@ -534,6 +544,9 @@ export function createMall(cx: number, cz: number, handlers: ShopHandlers): Mall
     setOpenView(open: boolean) {
       upper.visible = !open;
       front.visible = !open;
+    },
+    setInteriorVisible(visible: boolean) {
+      inside.visible = visible;
     },
   };
 }

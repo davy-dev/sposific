@@ -339,6 +339,13 @@ function contains(r: { minX: number; maxX: number; minZ: number; maxZ: number },
   return p.x > r.minX && p.x < r.maxX && p.z > r.minZ && p.z < r.maxZ;
 }
 
+/** Distance d'un point à un rectangle au sol (0 dedans). */
+function distanceTo(r: { minX: number; maxX: number; minZ: number; maxZ: number }, p: { x: number; z: number }): number {
+  const dx = Math.max(r.minX - p.x, 0, p.x - r.maxX);
+  const dz = Math.max(r.minZ - p.z, 0, p.z - r.maxZ);
+  return Math.hypot(dx, dz);
+}
+
 /** Vrai si l'objet et tous ses parents sont visibles. */
 function isShown(object: THREE.Object3D): boolean {
   for (let o: THREE.Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
@@ -427,7 +434,12 @@ function updateAim(): void {
 // de pixels ; s'il est à l'aise, on revient à la pleine définition.
 let aimTimer = 0;
 const maxPixelRatio = Math.min(window.devicePixelRatio, 2);
-let pixelRatio = maxPixelRatio;
+// On démarre un peu en dessous de la définition maximale ; elle remonte si l'ordinateur suit.
+let pixelRatio = Math.min(maxPixelRatio, 1.5);
+renderer.setPixelRatio(pixelRatio);
+// Les ombres sont recalculées une image sur deux : à l'œil, on ne voit pas la différence.
+renderer.shadowMap.autoUpdate = false;
+let shadowFrame = 0;
 let frameTimes = 0;
 let frameCount = 0;
 function adaptQuality(dt: number): void {
@@ -482,6 +494,11 @@ renderer.setAnimationLoop((time) => {
   world.building.setOpenView(inBuilding && rig.mode === 'overview');
   const inMall = contains(world.mall.interior, heroPos);
   world.mall.setOpenView(inMall && rig.mode === 'overview');
+  // Un intérieur qu'on ne peut pas voir d'où l'on est n'est pas dessiné du tout.
+  world.mall.setInteriorVisible(distanceTo(world.mall.interior, heroPos) < 8);
+  world.building.setInteriorVisible(distanceTo(world.building.interior, heroPos) < 8);
+  const houseRect = { minX: -world.room.width / 2, maxX: world.room.width / 2, minZ: -world.room.depth / 2, maxZ: world.room.depth / 2 };
+  world.room.setInteriorVisible(rig.mode === 'overview' ? distanceTo(houseRect, heroPos) < 30 : distanceTo(houseRect, heroPos) < 12);
   // La vue d'ensemble suit le personnage : la maison, la rue, ou le centre commercial.
   const onStreetSide = heroPos.z < -world.garden.depth / 2 + 1;
   const mallZone = world.mall.interior;
@@ -504,6 +521,8 @@ renderer.setAnimationLoop((time) => {
     updateAim();
   }
   adaptQuality(dt);
+  shadowFrame = (shadowFrame + 1) % 2;
+  if (shadowFrame === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 });

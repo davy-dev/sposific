@@ -211,6 +211,19 @@ export class Car implements Interactable {
         }
       }
     }
+    if (!this.canStand(spot)) {
+      // Coincé entre deux voitures : on cherche tout autour, un peu plus loin.
+      search2: for (let d = 2; d <= 6; d += 0.5) {
+        for (let a = 0; a < 16; a++) {
+          const angle = (a / 16) * Math.PI * 2;
+          const s = { x: p.x + Math.cos(angle) * d, z: p.z + Math.sin(angle) * d };
+          if (this.isFree(s, this) && this.canStand(s)) {
+            spot = s;
+            break search2;
+          }
+        }
+      }
+    }
     driver.standUp(this.scene(), spot, this.heading);
     this.reportFootprint(true);
   }

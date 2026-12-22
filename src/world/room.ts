@@ -32,6 +32,8 @@ export interface Room {
   innerDoors: { name: string; door: Hinged }[];
   /** Vue d'ensemble : on cache les murs avant et on abaisse les cloisons pour voir dans les pièces. */
   setOverview(overview: boolean): void;
+  /** Meubles et cloisons dessinés ou non (de loin, en 1re et 3e personne, on ne les voit pas). */
+  setInteriorVisible(visible: boolean): void;
 }
 
 export const WALL_HEIGHT = 2.6;
@@ -301,6 +303,10 @@ export function createRoom(layout: RoomLayout): Room {
       cutaway.visible = !overview;
       // Cloisons abaissées, comme dans une maison de poupée vue d'en haut.
       partitions.scale.y = overview ? 0.4 : 1;
+    },
+    setInteriorVisible(visible: boolean) {
+      partitions.visible = visible;
+      for (const item of items.values()) item.visible = visible;
     },
   };
 }
